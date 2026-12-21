@@ -1,0 +1,17 @@
+target/
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.netlify/
+.idea/
+*.iml
+.vscode/
+.claude/
+.DS_Store
+*.log
+__pycache__/
+.venv/
+# Raw downloads for the data pipeline. data/README.md says how to get them again.
+data/raw/

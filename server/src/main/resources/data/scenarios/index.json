@@ -1,0 +1,32 @@
+[
+  {
+    "id": "2024-07-19",
+    "name": "Heat wave and the global IT outage",
+    "summary": "A faulty CrowdStrike update took down airline systems worldwide on the morning of July 19, 2024. Thousands of flights were cancelled while Phoenix, Dallas, and Houston baked in the heat, and delays carried on for days.",
+    "flightsThatDay": 3024,
+    "cancelledShare": 0.1908,
+    "hourLateShare": 0.3962,
+    "flightRows": 6243,
+    "weatherRows": 1325
+  },
+  {
+    "id": "2024-01-16",
+    "name": "Arctic blast",
+    "summary": "Air from the Arctic pushed Chicago to -16 \u00b0F on January 16, 2024. Refrigerated medicine that must stay above 2 \u00b0C can freeze within an hour on a ramp that cold, and storms had cancelled flights across the Midwest.",
+    "flightsThatDay": 2323,
+    "cancelledShare": 0.1102,
+    "hourLateShare": 0.2368,
+    "flightRows": 4943,
+    "weatherRows": 1326
+  },
+  {
+    "id": "2024-10-16",
+    "name": "An ordinary day",
+    "summary": "A mild Wednesday in October 2024 with no cancellations between these airports. It shows what ThermaRoute looks like when there is little to worry about.",
+    "flightsThatDay": 2841,
+    "cancelledShare": 0.0,
+    "hourLateShare": 0.026,
+    "flightRows": 6368,
+    "weatherRows": 1326
+  }
+]
