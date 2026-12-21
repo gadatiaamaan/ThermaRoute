@@ -47,10 +47,10 @@ class JourneyTest {
 
     @Test
     void theCargoStaysInsideForTheKnownPartOfALongDelay() {
-        Journey journey = of(List.of(leg("DFW", "ORD", SCHEDULED, 180, 150)), false);
+        Journey journey = of(List.of(leg("DFW", "ORD", SCHEDULED, 240, 150)), false);
         assertThat(timeIn(journey, Place.RAMP)).isEqualTo(Handling.ON_APRON.plus(Handling.UNLOADING));
-        // At most 45 minutes of the delay is spent in the plane, on top of the usual 20.
-        assertThat(timeIn(journey, Place.AIRCRAFT_GROUND)).isEqualTo(Duration.ofMinutes(65));
+        // At most two and a half hours of the delay is spent in the plane, on top of the usual 20 minutes.
+        assertThat(timeIn(journey, Place.AIRCRAFT_GROUND)).isEqualTo(Duration.ofMinutes(170));
     }
 
     @Test

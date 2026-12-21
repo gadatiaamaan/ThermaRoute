@@ -20,7 +20,7 @@ public final class Products {
     public static final Product VACCINE = new Product("VACCINE", "Influenza vaccine", TemperatureClass.REFRIGERATED,
             2, 8, 0, 25, Duration.ofHours(4));
     public static final Product TABLETS = new Product("TABLETS", "Oncology tablets", TemperatureClass.ROOM,
-            15, 25, 2, 40, Duration.ofHours(24));
+            15, 25, 2, 30, Duration.ofHours(24));
     public static final Product FROZEN_VACCINE = new Product("FROZEN_VACCINE", "Frozen vaccine",
             TemperatureClass.FROZEN, -25, -15, -50, -5, Duration.ofHours(2));
 

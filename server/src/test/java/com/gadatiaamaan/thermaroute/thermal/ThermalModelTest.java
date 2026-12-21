@@ -27,6 +27,7 @@ class ThermalModelTest {
         assertThat(hoursUntilAbove(Containers.BOX_48, 30, 5.01)).isCloseTo(48, within(0.1));
         assertThat(hoursUntilAbove(Containers.BOX_96, 30, 5.01)).isCloseTo(96, within(0.1));
         assertThat(hoursUntilAbove(Containers.BOX_48, 30, 8)).isBetween(48.0, 52.0);
+        assertThat(hoursUntilAbove(Containers.BOX_24, 30, 5.01)).isCloseTo(24, within(0.1));
     }
 
     @Test

@@ -6,9 +6,9 @@ import java.time.Duration;
  * How cargo is handled around each flight. The times are typical of airline cargo operations.
  *
  * Normally the handler takes cargo out to the apron 65 minutes before the scheduled departure, and it waits there
- * for 45 minutes before being loaded. A delay of up to 45 minutes catches cargo that has already gone out, and it
- * waits in the plane on the ground. Longer delays are usually known in time, so the cargo stays inside for the
- * part beyond 45 minutes.
+ * for 45 minutes before being loaded. Delays are usually announced a little at a time, so up to two and a half hours
+ * of one catches cargo that has already gone out, and it waits loaded in the plane at the gate. Only the part of a
+ * delay beyond that is known in time to keep the cargo inside.
  *
  * When ThermaRoute asks for a cool-room hold, the cargo stays inside until 35 minutes before the plane actually
  * leaves, and goes straight out to be loaded.
@@ -17,7 +17,7 @@ public final class Handling {
 
     public static final Duration OUT_BEFORE_DEPARTURE = Duration.ofMinutes(65);
     public static final Duration ON_APRON = Duration.ofMinutes(45);
-    public static final Duration DELAY_THAT_CATCHES_CARGO = Duration.ofMinutes(45);
+    public static final Duration DELAY_THAT_CATCHES_CARGO = Duration.ofMinutes(150);
     public static final Duration HOLD_OUT_BEFORE_DEPARTURE = Duration.ofMinutes(35);
     public static final Duration HOLD_ON_APRON = Duration.ofMinutes(15);
 

@@ -9,6 +9,7 @@ import com.gadatiaamaan.thermaroute.reference.Product;
 import com.gadatiaamaan.thermaroute.reference.Products;
 import com.gadatiaamaan.thermaroute.routing.Itinerary;
 import com.gadatiaamaan.thermaroute.routing.RouteFinder;
+import com.gadatiaamaan.thermaroute.thermal.Conditioning;
 import com.gadatiaamaan.thermaroute.thermal.ThermalModel;
 import com.gadatiaamaan.thermaroute.thermal.Unit;
 import com.gadatiaamaan.thermaroute.world.World;
@@ -46,6 +47,9 @@ public final class ShipmentGenerator {
     /** How likely each product is, and the value range of one shipment of it in US dollars. */
     private record Mix(Product product, double share, long lowValue, long highValue) {
     }
+
+    /** A trip planned to take this long or less, door to door, is short enough for a 24-hour box. */
+    static final double SHORT_TRIP_HOURS = 14;
 
     private static final List<Mix> MIX = List.of(
             new Mix(Products.TABLETS, 0.28, 100_000, 900_000),
@@ -105,7 +109,6 @@ public final class ShipmentGenerator {
         s.runId = runId;
         s.number = number;
         s.product = mix.product();
-        s.container = containerFor(mix.product(), random);
         s.shipper = SHIPPERS[random.nextInt(SHIPPERS.length)];
         s.consignee = "Distribution center, " + world.airports().get(destination).city();
         s.origin = origin;
@@ -114,6 +117,7 @@ public final class ShipmentGenerator {
         s.tracker = random.nextDouble() < QUIET_IN_FLIGHT ? "BUFFERS_IN_FLIGHT" : "LIVE";
         s.tenderedAt = tendered;
         s.dueAt = itinerary.scheduledArrival().plus(Handling.UNLOADING).plus(Handling.HANDOVER).plus(DELIVERY_MARGIN);
+        s.container = containerFor(mix.product(), java.time.Duration.between(tendered, s.dueAt).toMinutes() / 60.0, random);
         int position = 1;
         for (Flight flight : itinerary.flights()) {
             s.legs.add(Leg.of(position++, flight, "PLAN"));
@@ -121,6 +125,11 @@ public final class ShipmentGenerator {
         TrueState state = new TrueState();
         state.unit = Unit.drawn(random);
         state.container = ThermalModel.packed(s.container);
+        if (s.container.kind() == com.gadatiaamaan.thermaroute.reference.ContainerType.Kind.PASSIVE) {
+            var packed = state.container;
+            state.container = new com.gadatiaamaan.thermaroute.thermal.ContainerState(packed.temperature(),
+                    Conditioning.drawn(random), packed.battery());
+        }
         state.steppedTo = tendered;
         state.nextReading = tendered;
         state.place = world.coolRoom(origin) ? com.gadatiaamaan.thermaroute.thermal.Place.COOL_ROOM
@@ -133,13 +142,18 @@ public final class ShipmentGenerator {
         return s;
     }
 
-    private static ContainerType containerFor(Product product, SplittableRandom random) {
+    /**
+     * Shippers pack for the trip they expect. For a short planned trip, many use a 24-hour box, which is cheaper and
+     * lighter, and has little to spare if the trip runs long.
+     */
+    private static ContainerType containerFor(Product product, double plannedHours, SplittableRandom random) {
         double roll = random.nextDouble();
+        boolean shortTrip = plannedHours <= SHORT_TRIP_HOURS;
         return switch (product.code()) {
             case "TABLETS" -> Containers.BLANKET;
-            case "INSULIN" -> roll < 0.6 ? Containers.BOX_48 : Containers.BOX_96;
-            case "ANTIBODY" -> roll < 0.5 ? Containers.ACTIVE : Containers.BOX_96;
-            case "VACCINE" -> roll < 0.5 ? Containers.BOX_48 : Containers.BOX_96;
+            case "INSULIN" -> shortTrip && roll < 0.5 ? Containers.BOX_24 : roll < 0.8 ? Containers.BOX_48 : Containers.BOX_96;
+            case "ANTIBODY" -> roll < 0.4 ? Containers.ACTIVE : shortTrip && roll < 0.7 ? Containers.BOX_24 : Containers.BOX_96;
+            case "VACCINE" -> shortTrip && roll < 0.5 ? Containers.BOX_24 : roll < 0.8 ? Containers.BOX_48 : Containers.BOX_96;
             case "FROZEN_VACCINE" -> Containers.FROZEN_BOX;
             default -> throw new IllegalArgumentException(product.code());
         };

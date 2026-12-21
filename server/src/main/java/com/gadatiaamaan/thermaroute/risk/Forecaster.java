@@ -13,6 +13,7 @@ import com.gadatiaamaan.thermaroute.risk.Picture.KnownLeg;
 import com.gadatiaamaan.thermaroute.routing.Itinerary;
 import com.gadatiaamaan.thermaroute.routing.RouteFinder;
 import com.gadatiaamaan.thermaroute.simulation.LegStatus;
+import com.gadatiaamaan.thermaroute.thermal.Conditioning;
 import com.gadatiaamaan.thermaroute.thermal.ContainerState;
 import com.gadatiaamaan.thermaroute.thermal.Place;
 import com.gadatiaamaan.thermaroute.thermal.Sun;
@@ -93,7 +94,9 @@ public final class Forecaster {
                     picture.holds()::contains);
             Instant end = journey.delivered().isBefore(now.plus(LONGEST)) ? journey.delivered() : now.plus(LONGEST);
 
-            ContainerState state = picture.estimate();
+            // The box's packs may have started more or less melted than rated: draw how they did, for this trip.
+            ContainerState state = Conditioning.possible(picture.container(), picture.estimate(),
+                    new SplittableRandom(sampleSeed ^ 0x5DEECE66DL));
             Instant t = picture.estimateAt();
             double out = picture.minutesOut();
             boolean lost = false;
