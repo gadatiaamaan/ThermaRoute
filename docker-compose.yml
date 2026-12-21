@@ -68,6 +68,9 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # On a busy laptop a heartbeat can be late. One broker that is its own controller shouldn't fence itself for it.
+      KAFKA_BROKER_SESSION_TIMEOUT_MS: 30000
+      KAFKA_BROKER_HEARTBEAT_INTERVAL_MS: 2000
       KAFKA_LOG_RETENTION_HOURS: 48
       KAFKA_HEAP_OPTS: -Xmx384m -Xms256m
     ports:

@@ -1,6 +1,5 @@
 package com.gadatiaamaan.thermaroute.tracking;
 
-import static com.gadatiaamaan.thermaroute.run.RunRepository.utc;
 
 import com.gadatiaamaan.thermaroute.messages.Json;
 import com.gadatiaamaan.thermaroute.messages.Reading;
@@ -53,14 +52,21 @@ public class ReadingWriter {
     }
 
     private void store(String shipmentId, List<Reading> readings) {
-        int added = 0;
-        for (Reading r : readings) {
-            added += db.sql("""
-                    insert into readings (shipment_id, read_at, sequence, temperature, outside, place, airport)
-                    values (?, ?, ?, ?, ?, ?, ?) on conflict do nothing
-                    """).params(r.shipmentId(), utc(r.at()), r.sequence(), r.temperature(), r.outside(), r.place(),
-                            r.airport()).update();
-        }
+        // One statement for the shipment's whole batch. Readings already stored are skipped, and only the new ones
+        // are counted.
+        int added = db.sql("""
+                insert into readings (shipment_id, read_at, sequence, temperature, outside, place, airport)
+                select ?, * from unnest(cast(cast(? as text[]) as timestamptz[]), cast(? as bigint[]), cast(? as float8[]),
+                                        cast(? as float8[]), cast(? as text[]), cast(? as text[]))
+                on conflict do nothing
+                """).params(shipmentId,
+                        readings.stream().map(r -> r.at().toString()).toArray(String[]::new),
+                        readings.stream().map(Reading::sequence).toArray(Long[]::new),
+                        readings.stream().map(Reading::temperature).toArray(Double[]::new),
+                        readings.stream().map(Reading::outside).toArray(Double[]::new),
+                        readings.stream().map(Reading::place).toArray(String[]::new),
+                        readings.stream().map(Reading::airport).toArray(String[]::new))
+                .update();
         stored.increment(added);
         repeated.increment(readings.size() - added);
         if (added == 0) {

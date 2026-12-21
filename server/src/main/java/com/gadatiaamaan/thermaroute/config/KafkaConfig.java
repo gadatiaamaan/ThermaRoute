@@ -2,6 +2,8 @@ package com.gadatiaamaan.thermaroute.config;
 
 import com.gadatiaamaan.thermaroute.messages.Json;
 import com.gadatiaamaan.thermaroute.messages.Topics;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import java.io.UncheckedIOException;
 import java.util.HashMap;
 import java.util.Map;
 import org.apache.kafka.clients.admin.NewTopic;
@@ -14,6 +16,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.util.backoff.ExponentialBackOff;
 
 @Configuration
 public class KafkaConfig {
@@ -29,6 +33,20 @@ public class KafkaConfig {
     @Bean
     NewTopic eventsTopic() {
         return TopicBuilder.name(Topics.EVENTS).partitions(PARTITIONS).replicas(1).build();
+    }
+
+    /**
+     * A batch that fails, say because the database is briefly unavailable, is tried again, waiting longer each time
+     * up to 30 seconds, for as long as it takes. Nothing is skipped, since a skipped reading or event would be
+     * missing from the record for good. Only a message that can't be read at all is logged and passed over.
+     */
+    @Bean
+    DefaultErrorHandler kafkaErrorHandler() {
+        var backOff = new ExponentialBackOff(500, 2);
+        backOff.setMaxInterval(30_000);
+        var handler = new DefaultErrorHandler(backOff);
+        handler.addNotRetryableExceptions(UncheckedIOException.class, JsonProcessingException.class);
+        return handler;
     }
 
     /** Sends any message as JSON. Idempotent, so a retry after a network error can't send it twice. */

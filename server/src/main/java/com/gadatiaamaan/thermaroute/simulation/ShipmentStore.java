@@ -9,11 +9,13 @@ import com.gadatiaamaan.thermaroute.thermal.ThermalModel;
 import com.gadatiaamaan.thermaroute.tracking.Estimate;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -22,9 +24,11 @@ import org.springframework.stereotype.Repository;
 public class ShipmentStore {
 
     private final JdbcClient db;
+    private final JdbcTemplate jdbc;
 
-    public ShipmentStore(JdbcClient db) {
+    public ShipmentStore(JdbcClient db, JdbcTemplate jdbc) {
         this.db = db;
+        this.jdbc = jdbc;
     }
 
     public void insert(Collection<SimShipment> shipments) {
@@ -83,35 +87,52 @@ public class ShipmentStore {
         return shipments;
     }
 
-    /** Saves the truth of every shipment that changed, and its flights. */
+    /** Saves the truth of every shipment that changed, and its flights, in a few batched statements. */
     public void save(Collection<SimShipment> shipments) {
+        List<Object[]> states = new ArrayList<>();
+        List<Object[]> legs = new ArrayList<>();
         for (SimShipment s : shipments) {
             if (!s.changed) {
                 continue;
             }
-            db.sql("update world_state set state = cast(? as jsonb) where shipment_id = ?").params(Json.text(s.state), s.id).update();
-            saveLegs(s);
+            states.add(new Object[] {Json.text(s.state), s.id});
+            collectLegs(s, legs);
             s.changed = false;
         }
+        if (!states.isEmpty()) {
+            jdbc.batchUpdate("update world_state set state = cast(? as jsonb) where shipment_id = ?", states);
+        }
+        writeLegs(legs);
     }
 
     private void saveLegs(SimShipment s) {
+        List<Object[]> legs = new ArrayList<>();
+        collectLegs(s, legs);
+        writeLegs(legs);
+    }
+
+    private static void collectLegs(SimShipment s, List<Object[]> into) {
         for (Leg leg : s.legs) {
-            if (!leg.changed) {
-                continue;
+            if (leg.changed) {
+                into.add(new Object[] {s.id, leg.position, leg.flightId, leg.carrier, leg.number, leg.origin,
+                        leg.destination, utc(leg.scheduledDeparture), utc(leg.scheduledArrival), utc(leg.departedAt),
+                        utc(leg.arrivedAt), leg.status.name(), leg.addedBy});
+                leg.changed = false;
             }
-            db.sql("""
-                    insert into legs (shipment_id, position, flight_id, carrier, number, origin, destination,
-                        scheduled_departure, scheduled_arrival, departed_at, arrived_at, status, added_by)
-                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    on conflict (shipment_id, position) do update set departed_at = excluded.departed_at,
-                        arrived_at = excluded.arrived_at, status = excluded.status
-                    """).params(s.id, leg.position, leg.flightId, leg.carrier, leg.number, leg.origin,
-                            leg.destination, utc(leg.scheduledDeparture), utc(leg.scheduledArrival),
-                            utc(leg.departedAt), utc(leg.arrivedAt), leg.status.name(), leg.addedBy)
-                    .update();
-            leg.changed = false;
         }
+    }
+
+    private void writeLegs(List<Object[]> legs) {
+        if (legs.isEmpty()) {
+            return;
+        }
+        jdbc.batchUpdate("""
+                insert into legs (shipment_id, position, flight_id, carrier, number, origin, destination,
+                    scheduled_departure, scheduled_arrival, departed_at, arrived_at, status, added_by)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                on conflict (shipment_id, position) do update set departed_at = excluded.departed_at,
+                    arrived_at = excluded.arrived_at, status = excluded.status
+                """, legs);
     }
 
     private static SimShipment map(ResultSet rs, int n) throws SQLException {

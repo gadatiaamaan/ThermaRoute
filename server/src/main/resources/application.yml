@@ -7,7 +7,7 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 20s
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5434/thermaroute}
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/thermaroute?reWriteBatchedInserts=true}
     username: ${DB_USERNAME:thermaroute}
     password: ${DB_PASSWORD:thermaroute}
     hikari:
