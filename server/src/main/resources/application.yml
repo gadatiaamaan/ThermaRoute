@@ -1,0 +1,62 @@
+spring:
+  application:
+    name: thermaroute
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/thermaroute}
+    username: ${DB_USERNAME:thermaroute}
+    password: ${DB_PASSWORD:thermaroute}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9094}
+    producer:
+      properties:
+        linger.ms: 5
+        # The database is the record of what was decided. If Kafka is down, give up quickly and send again later.
+        max.block.ms: 5000
+        delivery.timeout.ms: 15000
+        request.timeout.ms: 5000
+    consumer:
+      auto-offset-reset: earliest
+      # Only events the detector has committed are read, never ones from a transaction that was abandoned.
+      isolation-level: read_committed
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+      properties:
+        session.timeout.ms: 10000
+    listener:
+      ack-mode: batch
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+
+thermaroute:
+  api-key: ${THERMAROUTE_API_KEY:}
+  streams-state: ${THERMAROUTE_STREAMS_STATE:}
+  tick: ${THERMAROUTE_TICK:250ms}
+  forecast-every: ${THERMAROUTE_FORECAST_EVERY:15m}
+  samples: ${THERMAROUTE_SAMPLES:300}
+  shipments: ${THERMAROUTE_SHIPMENTS:150}
+  # 120 simulated seconds for each real one: a day in 12 minutes.
+  speed: ${THERMAROUTE_SPEED:120}
+  sources:
+    aviation-weather: ${AVIATION_WEATHER_URL:https://aviationweather.gov}
+    faa: ${FAA_STATUS_URL:https://nasstatus.faa.gov}
+    timeout: 8s
+  reports:
+    gemini-key: ${GEMINI_API_KEY:}
+    gemini-model: ${GEMINI_MODEL:gemini-2.5-flash}
+    gemini-url: ${GEMINI_URL:https://generativelanguage.googleapis.com}
+    timeout: 30s
