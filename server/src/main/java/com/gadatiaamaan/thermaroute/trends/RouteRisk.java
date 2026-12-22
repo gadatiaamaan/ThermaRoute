@@ -2,6 +2,7 @@ package com.gadatiaamaan.thermaroute.trends;
 
 import com.gadatiaamaan.thermaroute.delays.DelayModel;
 import com.gadatiaamaan.thermaroute.delays.Distribution;
+import com.gadatiaamaan.thermaroute.journey.Handling;
 import com.gadatiaamaan.thermaroute.reference.Airport;
 import com.gadatiaamaan.thermaroute.reference.Airports;
 import com.gadatiaamaan.thermaroute.reference.ContainerType;
@@ -41,6 +42,10 @@ public class RouteRisk {
 
     static final int SAMPLES = 400;
     private static final double STEP_HOURS = 5 / 60.0;
+    private static final double ON_APRON_HOURS = Handling.ON_APRON.toMinutes() / 60.0;
+    /** Cargo is loaded this long before the scheduled departure. */
+    private static final double LOADED_BEFORE_MINUTES =
+            Handling.OUT_BEFORE_DEPARTURE.minus(Handling.ON_APRON).toMinutes();
 
     private final Airports airports;
     private final DelayModel delays;
@@ -94,17 +99,14 @@ public class RouteRisk {
             double late = Math.max(0, delay.draw(random));
             double airError = random.nextGaussian() * usual.spread();
             var plan = new ArrayList<double[]>();   // {place ordinal, hours}
-            plan.add(new double[] {inside.ordinal(), 2});
-            plan.add(new double[] {Place.RAMP.ordinal(), 0.75});
-            plan.add(new double[] {Place.AIRCRAFT_GROUND.ordinal(), (20 + Math.min(late, 45)) / 60.0});
-            if (late > 45) {
-                plan.add(new double[] {inside.ordinal(), (late - 45) / 60.0});
-                plan.add(new double[] {Place.RAMP.ordinal(), 0.25});
-                plan.add(new double[] {Place.AIRCRAFT_GROUND.ordinal(), 20 / 60.0});
-            }
+            // As in Journey: the part of a delay known in time is spent inside, and the rest in the plane at the gate.
+            double catches = Handling.DELAY_THAT_CATCHES_CARGO.toMinutes();
+            plan.add(new double[] {inside.ordinal(), 2 + Math.max(0, late - catches) / 60.0});
+            plan.add(new double[] {Place.RAMP.ordinal(), ON_APRON_HOURS});
+            plan.add(new double[] {Place.AIRCRAFT_GROUND.ordinal(), (LOADED_BEFORE_MINUTES + Math.min(late, catches)) / 60.0});
             plan.add(new double[] {Place.IN_FLIGHT.ordinal(), 2});
             ContainerState state = ThermalModel.packed(container);
-            Instant t = departure.minusSeconds(Math.round((2 + 0.75 + 20 / 60.0) * 3600));
+            Instant t = departure.minusSeconds(Math.round((2 + ON_APRON_HOURS + LOADED_BEFORE_MINUTES / 60.0) * 3600));
             double out = 0;
             for (double[] stage : plan) {
                 Place place = Place.values()[(int) stage[0]];
