@@ -17,6 +17,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -87,15 +90,21 @@ public class RunService {
             long id = runs.create(scenario, policy, speed, seed, draft.size(), start, end);
             List<SimShipment> shipments = ShipmentGenerator.generate(world, id, count, seed);
             store.insert(shipments);
-            shipments.forEach(this::announce);
+            // The run is saved only once Kafka has every booking, so neither is ever without the other.
+            List<CompletableFuture<?>> sent = shipments.stream().<CompletableFuture<?>>map(this::announce).toList();
+            kafka.flush();
+            try {
+                CompletableFuture.allOf(sent.toArray(CompletableFuture[]::new)).get(15, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                throw new KafkaException("Kafka didn't take the bookings", e);
+            }
             return runs.find(id).orElseThrow();
         });
-        kafka.flush();
         return run;
     }
 
     /** The airline's booking, the first entry in each shipment's trail. */
-    private void announce(SimShipment s) {
+    private CompletableFuture<?> announce(SimShipment s) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("product", s.product.name());
         details.put("range", s.product.range());
@@ -107,7 +116,7 @@ public class RunService {
         details.put("flights", s.legs.stream().map(Leg::label).toList());
         details.put("due", s.dueAt.toString());
         details.put("valueUsd", s.valueUsd);
-        kafka.send(Topics.EVENTS, s.id, ShipmentEvent.of(s.id, s.runId, EventKind.BOOKED, s.tenderedAt, "booked", details));
+        return kafka.send(Topics.EVENTS, s.id, ShipmentEvent.of(s.id, s.runId, EventKind.BOOKED, s.tenderedAt, "booked", details));
     }
 
     public Run pause(long id) {

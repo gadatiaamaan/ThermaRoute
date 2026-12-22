@@ -4,6 +4,7 @@ import static com.gadatiaamaan.thermaroute.run.RunRepository.utc;
 
 import com.gadatiaamaan.thermaroute.config.ThermaRouteProperties;
 import com.gadatiaamaan.thermaroute.messages.EventKind;
+import com.gadatiaamaan.thermaroute.messages.Kafka;
 import com.gadatiaamaan.thermaroute.messages.ShipmentEvent;
 import com.gadatiaamaan.thermaroute.messages.Topics;
 import com.gadatiaamaan.thermaroute.run.Leadership;
@@ -119,10 +120,8 @@ public class ForecastService {
         save(shipmentId, forecast);
         String previous = db.sql("select risk_level from shipments where id = ?").param(shipmentId)
                 .query(String.class).single();
-        db.sql("""
-                update shipments set risk_level = ?, risk_chance = ?, forecast_at = ?
-                where id = ? and not ruined and status <> 'DELIVERED'
-                """).params(forecast.level().name(), forecast.chanceRuined(), utc(now), shipmentId).update();
+        // A change of level is sent, and Kafka has it, before the new level is saved. Otherwise a lost message
+        // would never be sent again, as the next forecast would find nothing changed.
         if (!previous.equals(forecast.level().name())) {
             Map<String, Object> details = new LinkedHashMap<>();
             details.put("level", forecast.level().name());
@@ -134,9 +133,13 @@ public class ForecastService {
                 details.put("cause", Place.phrase(cause.place()) + " at " + cause.airport());
             }
             details.put("arrivalMedian", String.valueOf(forecast.arrivalMedian()));
-            kafka.send(Topics.EVENTS, shipmentId, ShipmentEvent.of(shipmentId, run.id(), EventKind.RISK_CHANGED, now,
-                    "risk-" + now.getEpochSecond(), details));
+            Kafka.confirm(kafka.send(Topics.EVENTS, shipmentId, ShipmentEvent.of(shipmentId, run.id(),
+                    EventKind.RISK_CHANGED, now, "risk-" + now.getEpochSecond(), details)), "the change of risk");
         }
+        db.sql("""
+                update shipments set risk_level = ?, risk_chance = ?, forecast_at = ?
+                where id = ? and not ruined and status <> 'DELIVERED'
+                """).params(forecast.level().name(), forecast.chanceRuined(), utc(now), shipmentId).update();
         if (run.acts() && forecast.level().needsAction() && !actions.waiting(shipmentId)
                 && actions.appliedByThermaRoute(shipmentId) < MOST_AUTOMATIC_FIXES) {
             List<Option> options = optionFinder(run).options(picture, now, seed(shipmentId, now));

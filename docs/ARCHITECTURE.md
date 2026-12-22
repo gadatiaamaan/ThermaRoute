@@ -35,6 +35,11 @@ in ThermaRoute reads `world_state`, and its forecasts see flights only as they w
 When ThermaRoute, or a person, decides to hold or rebook a shipment, it writes to the `commands` table, as it would
 send a message to the handlers. The simulator applies it at its next step, if it is still possible.
 
+Anything ThermaRoute decides is saved only once Kafka has confirmed the message that records it: a new run's
+bookings, a change of plan with who chose it, a change of risk, a written report. If Kafka can't take the message,
+nothing is saved, and the change is tried again (or, for a person, the API answers 503). So the audit trail never
+misses a decision that was acted on.
+
 ## The flow of a reading
 
 1. Every five simulated minutes, the simulator takes a reading from each tracker. One in a hundred is held back

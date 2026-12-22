@@ -3,11 +3,12 @@
 
 Needs the full stack:  docker compose up -d --build
 
-  1. Starts a run, and waits until shipments are on their way.
+  1. Starts a run, and waits for the evening rush, with readings being stored steadily.
   2. Finds the leader, and kills its container without warning (docker kill, like a crash or a lost machine).
   3. Waits for the other server to take over, and for the run to finish.
   4. Checks, from the database: every shipment's audit trail verifies, no reading was stored twice, every
-     shipment's readings have no gaps the excursion detector didn't report, and the run reached its end.
+     shipment's readings have no gaps the excursion detector didn't report, and every shipment the simulation
+     delivered is recorded by ThermaRoute as delivered, so none of its events went missing.
 
     python3 scripts/crash-test.py
 """
@@ -39,6 +40,12 @@ def sql(query):
     return out.stdout.strip()
 
 
+def undelivered(run_id):
+    """Shipments the simulation delivered that ThermaRoute hasn't recorded as delivered."""
+    return sql(f"""select count(*) from shipments s join world_state w on w.shipment_id = s.id
+                   where s.run_id = {run_id} and s.status <> 'DELIVERED' and (w.state->>'delivered')::boolean""")
+
+
 def leader():
     for name, base in SERVERS.items():
         try:
@@ -61,10 +68,15 @@ def main():
     run = post(base, "/api/runs", {"scenario": "2024-07-19", "policy": "ACT", "speed": 600, "shipments": 100,
                                    "seed": 99})
     print(f"run {run['id']} started on {name}")
-    while get(base, f"/api/runs/{run['id']}")["simNow"] < run["simStart"][:11] + "18:00":
+    # Kill it in the evening rush, once readings are being stored steadily.
+    stored = f"select count(*) from readings r join shipments s on s.id = r.shipment_id where s.run_id = {run['id']}"
+    while True:
+        now = get(base, f"/api/runs/{run['id']}")["simNow"]
+        before = int(sql(stored))
+        if now >= run["simStart"][:11] + "18:00" and before >= 1000:
+            break
         time.sleep(2)
-    before = int(sql(f"select count(*) from readings r join shipments s on s.id = r.shipment_id where s.run_id = {run['id']}"))
-    print(f"{before} readings stored; killing {name}")
+    print(f"at {now[11:16]} simulated, with {before:,} readings stored: killing {name}")
     subprocess.run(["docker", "compose", "kill", name], check=True, capture_output=True)
     killed = time.time()
 
@@ -81,8 +93,11 @@ def main():
 
     while get(SERVERS[other], f"/api/runs/{run['id']}")["status"] == "RUNNING":
         time.sleep(3)
-    time.sleep(15)
-    print("run finished; checking")
+    # The simulation has finished; give ThermaRoute up to three minutes to record the last messages.
+    finished = time.time()
+    while time.time() - finished < 180 and undelivered(run["id"]) != "0":
+        time.sleep(5)
+    print(f"run finished; ThermaRoute caught up {time.time() - finished:.0f} s later; checking")
 
     ids = sql(f"select id from shipments where run_id = {run['id']} order by id").split()
     broken = [i for i in ids if not get(SERVERS[other], f"/api/shipments/{i}/audit/verify")["intact"]]
@@ -97,14 +112,12 @@ def main():
           from audit_log where kind = 'READINGS_MISSING' group by 1)
         select count(*) from seqs left join reported using (shipment_id)
         where seqs.last - seqs.got > coalesce(reported.missing, 0)""")
-    undelivered = sql(f"""select count(*) from shipments s join world_state w on w.shipment_id = s.id
-                          where s.run_id = {run['id']} and s.status <> 'DELIVERED'
-                          and not (w.state->>'stranded')::boolean""")
+    not_delivered = undelivered(run["id"])
     print(f"audit trails broken:              {len(broken)} of {len(ids)}")
     print(f"readings stored twice:            {twice}")
     print(f"shipments with unreported gaps:   {unexplained}")
-    print(f"shipments not delivered:          {undelivered}")
-    ok = not broken and twice == "0" and unexplained == "0" and undelivered == "0"
+    print(f"shipments not delivered:          {not_delivered}")
+    ok = not broken and twice == "0" and unexplained == "0" and not_delivered == "0"
     print("PASSED" if ok else "FAILED")
     sys.exit(0 if ok else 1)
 

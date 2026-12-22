@@ -2,14 +2,20 @@ package com.gadatiaamaan.thermaroute.api;
 
 import java.util.Map;
 import java.util.NoSuchElementException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.kafka.KafkaException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class Errors {
+
+    private static final Logger log = LoggerFactory.getLogger(Errors.class);
 
     @ExceptionHandler(NoSuchElementException.class)
     ResponseEntity<Map<String, String>> missing(NoSuchElementException e) {
@@ -25,6 +31,15 @@ public class Errors {
     @ExceptionHandler(IllegalStateException.class)
     ResponseEntity<Map<String, String>> conflict(IllegalStateException e) {
         return error(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    /** Kafka or the database couldn't be reached. Nothing was changed, and the request can be tried again. */
+    @ExceptionHandler({KafkaException.class, DataAccessException.class})
+    ResponseEntity<Map<String, String>> unavailable(RuntimeException e) {
+        log.warn("A request failed because {} couldn't be reached: {}",
+                e instanceof KafkaException ? "Kafka" : "the database", e.toString());
+        return error(HttpStatus.SERVICE_UNAVAILABLE, (e instanceof KafkaException ? "Kafka" : "The database")
+                + " couldn't be reached. Try again in a moment.");
     }
 
     private static ResponseEntity<Map<String, String>> error(HttpStatus status, String message) {

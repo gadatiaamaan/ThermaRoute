@@ -3,6 +3,7 @@ package com.gadatiaamaan.thermaroute.reports;
 import static com.gadatiaamaan.thermaroute.run.RunRepository.utc;
 
 import com.gadatiaamaan.thermaroute.messages.EventKind;
+import com.gadatiaamaan.thermaroute.messages.Kafka;
 import com.gadatiaamaan.thermaroute.messages.Json;
 import com.gadatiaamaan.thermaroute.messages.ShipmentEvent;
 import com.gadatiaamaan.thermaroute.messages.Topics;
@@ -16,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Writes, checks, and keeps deviation reports. */
 @Service
@@ -34,15 +36,17 @@ public class ReportService {
     private final JdbcClient db;
     private final KafkaTemplate<String, Object> kafka;
     private final Clock clock;
+    private final TransactionTemplate transaction;
 
     public ReportService(FactGatherer gatherer, TemplateReportWriter template, GeminiReportWriter gemini, JdbcClient db,
-                         KafkaTemplate<String, Object> kafka, Clock clock) {
+                         KafkaTemplate<String, Object> kafka, Clock clock, TransactionTemplate transaction) {
         this.gatherer = gatherer;
         this.template = template;
         this.gemini = gemini;
         this.db = db;
         this.kafka = kafka;
         this.clock = clock;
+        this.transaction = transaction;
     }
 
     public Report write(String shipmentId) {
@@ -71,18 +75,23 @@ public class ReportService {
         }
         Instant now = clock.instant();
         Map<String, Object> factMap = Json.MAPPER.convertValue(facts, Map.class);
-        db.sql("""
-                insert into reports (shipment_id, written_at, writer, body, facts, checks)
-                values (?, ?, ?, ?, cast(? as jsonb), cast(? as jsonb))
-                on conflict (shipment_id) do update set written_at = excluded.written_at, writer = excluded.writer,
-                    body = excluded.body, facts = excluded.facts, checks = excluded.checks
-                """).params(shipmentId, utc(now), writer, body, Json.text(facts), Json.text(checks)).update();
-        long runId = db.sql("select run_id from shipments where id = ?").param(shipmentId).query(Long.class).single();
-        Instant simNow = db.sql("select sim_now from runs where id = ?").param(runId)
-                .query((rs, n) -> rs.getTimestamp(1).toInstant()).single();
-        kafka.send(Topics.EVENTS, shipmentId, ShipmentEvent.of(shipmentId, runId, EventKind.REPORT_WRITTEN, simNow,
-                "report-" + now.toEpochMilli(), Map.of("writer", writer,
-                        "auditHash", String.valueOf(facts.audit().get("latestHash")))));
+        String writtenBy = writer;
+        String text = body;
+        // The report is saved only once Kafka has the audit entry for it, so the trail always shows it was written.
+        transaction.executeWithoutResult(status -> {
+            db.sql("""
+                    insert into reports (shipment_id, written_at, writer, body, facts, checks)
+                    values (?, ?, ?, ?, cast(? as jsonb), cast(? as jsonb))
+                    on conflict (shipment_id) do update set written_at = excluded.written_at, writer = excluded.writer,
+                        body = excluded.body, facts = excluded.facts, checks = excluded.checks
+                    """).params(shipmentId, utc(now), writtenBy, text, Json.text(facts), Json.text(checks)).update();
+            long runId = db.sql("select run_id from shipments where id = ?").param(shipmentId).query(Long.class).single();
+            Instant simNow = db.sql("select sim_now from runs where id = ?").param(runId)
+                    .query((rs, n) -> rs.getTimestamp(1).toInstant()).single();
+            Kafka.confirm(kafka.send(Topics.EVENTS, shipmentId, ShipmentEvent.of(shipmentId, runId, EventKind.REPORT_WRITTEN,
+                    simNow, "report-" + now.toEpochMilli(), Map.of("writer", writtenBy,
+                            "auditHash", String.valueOf(facts.audit().get("latestHash"))))), "the report's audit entry");
+        });
         return new Report(shipmentId, now, writer, body, factMap, checks);
     }
 

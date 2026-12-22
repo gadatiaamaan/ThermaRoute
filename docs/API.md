@@ -2,8 +2,9 @@
 
 All responses are JSON, and times are ISO 8601 in UTC. If the server has an API key (`THERMAROUTE_API_KEY`),
 anything that changes state needs it in an `X-Api-Key` header; reading never does. Errors come as
-`{"error": "..."}` with 400 for a bad request, 401 for a missing key, 404 for something that doesn't exist, and 409
-for something that can't be done now.
+`{"error": "..."}` with 400 for a bad request, 401 for a missing key, 404 for something that doesn't exist, 409
+for something that can't be done now, and 503 when Kafka or the database can't be reached. A 503 changes nothing,
+so the request can simply be tried again.
 
 ## Runs
 

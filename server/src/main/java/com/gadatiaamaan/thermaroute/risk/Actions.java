@@ -1,6 +1,7 @@
 package com.gadatiaamaan.thermaroute.risk;
 
 import com.gadatiaamaan.thermaroute.messages.EventKind;
+import com.gadatiaamaan.thermaroute.messages.Kafka;
 import com.gadatiaamaan.thermaroute.messages.ShipmentEvent;
 import com.gadatiaamaan.thermaroute.messages.Topics;
 import com.gadatiaamaan.thermaroute.run.CommandStore;
@@ -60,8 +61,9 @@ public class Actions {
         details.put("chanceRuinedBefore", chanceBefore);
         details.put("chanceRuinedAfter", option.forecast().chanceRuined());
         details.put("command", id);
-        kafka.send(Topics.EVENTS, shipmentId, ShipmentEvent.of(shipmentId, runId, EventKind.OPTION_APPLIED, at,
-                "command-" + id, details));
+        // The command is saved only once Kafka has the record of who chose it, so the audit trail never misses it.
+        Kafka.confirm(kafka.send(Topics.EVENTS, shipmentId, ShipmentEvent.of(shipmentId, runId, EventKind.OPTION_APPLIED,
+                at, "command-" + id, details)), "the change");
         return id;
     }
 
