@@ -62,11 +62,15 @@ public final class Simulator {
         journeys.remove(shipmentId);
     }
 
-    /** Works out everything that happens to the shipment until the given moment. */
+    /**
+     * Works out everything that happens to the shipment until the given moment, in whole minutes: a part of a minute
+     * left over waits for the next call. So the world is the same however finely it is stepped, and a recorded day
+     * plays out the same every time.
+     */
     public void advance(SimShipment s, Instant until, Output out) {
         TrueState state = s.state;
         Instant t = state.steppedTo;
-        while (!state.delivered && t.isBefore(until)) {
+        while (!state.delivered && !t.plus(STEP).isAfter(until)) {
             handleDisruptions(s, t, out);
             Segment segment = journey(s).at(t);
             move(s, segment, t, out);
@@ -77,8 +81,8 @@ public final class Simulator {
                 takeReading(s, t, false, out);
                 state.nextReading = state.nextReading.plus(READING_INTERVAL);
             }
-            Instant next = t.plus(STEP).isAfter(until) ? until : t.plus(STEP);
-            double hours = Duration.between(t, next).toSeconds() / 3600.0;
+            Instant next = t.plus(STEP);
+            double hours = STEP.toSeconds() / 3600.0;
             state.container = ThermalModel.step(s.container, state.unit, state.container,
                     outside(s, segment, t), hours, Surroundings.powered(segment.place()));
             t = next;

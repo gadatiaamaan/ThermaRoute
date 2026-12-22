@@ -24,7 +24,8 @@
 
 The **simulator** is the world. It knows where every shipment really is and the true state of every container:
 how much of its packs has melted, how well this particular box was packed. It keeps that truth in its own table,
-`world_state`.
+`world_state`. It moves in whole simulated minutes, however the real seconds between its steps fall, so a day
+plays out the same every time it is replayed, unless someone changes a shipment's plan.
 
 **ThermaRoute** is the system being demonstrated, and it knows only what a real one would: tracker readings, and
 what the airline reports. Its tables (`shipments`, `readings`, `forecasts`, `audit_log`, `alerts`) are built from

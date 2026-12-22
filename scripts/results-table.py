@@ -32,7 +32,8 @@ def main():
     act = sum(d["act"]["ruined"] for d in days)
     saved = sum(d["watch"]["valueLostUsd"] - d["act"]["valueLostUsd"] for d in days)
     print()
-    print(f"Across the {len(days)} days: {watch} shipments ruined when ThermaRoute only warns, {act} when it acts, "
+    across = "On this day" if len(days) == 1 else f"Across the {len(days)} days"
+    print(f"{across}: {watch} shipments ruined when ThermaRoute only warns, {act} when it acts, "
           f"and {money(saved)} of medicine not lost.")
 
 

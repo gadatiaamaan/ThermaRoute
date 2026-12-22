@@ -210,7 +210,7 @@ class SimulatorTest {
     }
 
     @Test
-    void steppingInManySmallStepsGivesTheSameResultAsOneBigOne() {
+    void steppingInUnevenStepsGivesTheSameWorldAsOneBigStep() {
         Flight f = flight("1", "DFW", "ORD", "2024-07-19T16:00:00Z", 150, 30);
         SimShipment once = shipment("LIVE", f);
         SimShipment many = shipment("LIVE", f);
@@ -222,7 +222,9 @@ class SimulatorTest {
             simulator.advance(many, t, b);
         }
         simulator.advance(many, TENDERED.plus(Duration.ofHours(10)), b);
+        // The same world however it is stepped: the same events, and the same readings to the last digit.
         assertThat(b.kinds()).isEqualTo(a.kinds());
-        assertThat(b.readings.size()).isEqualTo(a.readings.size());
+        assertThat(b.readings).isEqualTo(a.readings);
+        assertThat(many.state.container).isEqualTo(once.state.container);
     }
 }
