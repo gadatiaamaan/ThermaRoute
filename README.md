@@ -17,10 +17,15 @@ readings arrive, forecasts each one's chance of being ruined before delivery fro
 and when that chance is high, finds the fix: a cool-room hold or another flight. It alerts the people who can act,
 keeps a tamper-evident record of everything, and writes the deviation report.
 
+**[Try the demo](https://thermaroute.netlify.app)**: three real days of 2024, recorded, replayed in your browser.
+
+![The operations view on 19 July 2024: 89 shipments on the way, six open alerts, and a map of where each one is](docs/images/operations.png)
+
 | | |
 |---|---|
 | **How it's designed** | [Architecture](docs/ARCHITECTURE.md): two sides that never share state, the flow of a reading, the audit trail, failover |
 | **How it decides** | [Models](docs/MODELS.md): delay forecasts tested on 196,578 held-out flights, the heat model, the risk forecast |
+| **What it achieves** | [Results](docs/RESULTS.md): three days with and without it acting, crash tests, a load test |
 | **Where the numbers come from** | [Data](data/README.md): public 2024 flight and weather records, and how to rebuild everything |
 | **Use it** | [API](docs/API.md) |
 
@@ -44,6 +49,27 @@ keeps a tamper-evident record of everything, and writes the deviation report.
   flight and airport in a model's report is checked against the facts before it is used.
 - **Escalation like a real operation.** Alerts go to the station agent, then the duty manager, then quality
   assurance if nobody acknowledges them in time.
+
+## Results
+
+Each day was played twice with the same 150 shipments: once with ThermaRoute only warning, once with it also
+applying the fix it recommends.
+
+| Day | ThermaRoute | Ruined | Value lost | Out of range at all | Time out of range | Fixes applied |
+|---|---|---:|---:|---:|---:|---:|
+| Arctic blast | Warns only | 13 | $6.19M | 41 of 150 | 307 h | 0 |
+|  | Warns and acts | 1 | $0.18M | 41 of 150 | 268 h | 28 |
+| Heat wave and the global IT outage | Warns only | 2 | $1.68M | 28 of 150 | 80 h | 0 |
+|  | Warns and acts | 0 | $0 | 26 of 150 | 67 h | 7 |
+| An ordinary day | Warns only | 1 | $0.19M | 36 of 150 | 117 h | 0 |
+|  | Warns and acts | 0 | $0 | 36 of 150 | 118 h | 1 |
+
+Across the 3 days: 16 shipments ruined when ThermaRoute only warns, 1 when it acts, and $7.88M of medicine not lost.
+
+Every shipment lost was tablets under a thermal blanket, chilled in the January cold or overheated in the afternoon sun;
+no insulated box left its range. Killing the leading server mid-run, or Kafka for 30 seconds, lost nothing and
+stored nothing twice. [Results](docs/RESULTS.md) has the stories behind each day, the crash and load tests, and how
+to repeat them.
 
 ## Quick start
 
