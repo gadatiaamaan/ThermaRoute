@@ -1,9 +1,11 @@
-# Builds the dashboard and the server into one image.
+# syntax=docker/dockerfile:1
+# Builds the dashboard and the server into one image. Downloads are kept in build caches, so a rebuild, or one
+# that a dropped connection interrupted, doesn't fetch everything again.
 
 FROM node:22-slim AS dashboard
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 COPY frontend/ ./
 RUN npm run build
 
@@ -11,10 +13,10 @@ FROM eclipse-temurin:21-jdk AS server
 WORKDIR /app
 COPY server/.mvn/ .mvn/
 COPY server/mvnw server/pom.xml ./
-RUN ./mvnw -B -q dependency:go-offline
 COPY server/src/ src/
 COPY --from=dashboard /app/dist/ src/main/resources/static/
-RUN ./mvnw -B -q -DskipTests package
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q -DskipTests \
+    -Daether.connector.http.retryHandler.count=5 -Daether.connector.http.retryHandler.requestSentEnabled=true package
 
 FROM eclipse-temurin:21-jre
 RUN useradd --system --uid 10001 thermaroute && mkdir -p /app/streams && chown thermaroute /app/streams
