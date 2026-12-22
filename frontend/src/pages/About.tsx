@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { demo, type ModelInfo } from '../data/api'
+import { demo, live, type ModelInfo } from '../data/api'
 import { formatPercent } from '../format'
 
 interface Threshold {
@@ -11,9 +11,9 @@ interface Threshold {
 }
 interface Bin { flights: number; predicted: number; actual: number }
 
-export function About() {
+export function About({ isLive }: { isLive: boolean }) {
   const [model, setModel] = useState<ModelInfo | null>(null)
-  useEffect(() => { demo.model().then(setModel, () => setModel(null)) }, [])
+  useEffect(() => { (isLive ? live.model() : demo.model()).then(setModel, () => setModel(null)) }, [isLive])
   const evaluation = model?.evaluation as undefined | {
     heldOutFlights: number; method: string; thresholds: Threshold[]
     planningShareAtOrBelow90thPercentile: number; sameDayShareAtOrBelow90thPercentile: number

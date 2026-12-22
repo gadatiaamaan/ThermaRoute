@@ -64,8 +64,8 @@ export function App() {
       </header>
       {page === 'operations' && <Operations isLive={isLive} index={index} airports={airports} />}
       {page === 'compare' && <Compare index={index} />}
-      {page === 'trends' && <Trends />}
-      {page === 'about' && <About />}
+      {page === 'trends' && <Trends isLive={isLive} />}
+      {page === 'about' && <About isLive={isLive} />}
       <footer className="footer">
         <span>Cold-chain monitoring for medicine shipped by air. Flights and weather are real 2024 records; shipments are simulated.</span>
         <a href="https://github.com/gadatiaamaan/ThermaRoute">Source on GitHub</a>

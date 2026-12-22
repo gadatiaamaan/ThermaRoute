@@ -47,8 +47,22 @@ export interface ModelInfo {
   evaluation: Record<string, unknown>
 }
 
+/** One product, container and hour of departure risk from the server, in the same shape as the recorded file. */
+async function liveTrends(product: string, container: string, hour: number): Promise<TrendFile> {
+  const rows = await get<Cell[]>(`/api/trends/departures?product=${product}&container=${container}&hour=${hour}`)
+  rows.sort((a, b) => a.airport.localeCompare(b.airport) || a.month - b.month)
+  return {
+    airports: [...new Set(rows.map((r) => r.airport))],
+    hours: [6, 10, 15, 20],
+    cells: { [`${product}|${container}|${hour}`]: rows.map((r) => [r.chanceExcursion, r.minutesOutMedian]) },
+    context: { [String(hour)]: rows.map((r) => [r.chanceLateHour, r.airMean]) },
+  }
+}
+
 /** The running server. */
 export const live = {
+  model: () => get<ModelInfo>('/api/model'),
+  trends: liveTrends,
   status: () => get<{ leader: boolean; monitoring: string }>('/api/status'),
   airports: () => get<Airport[]>('/api/airports'),
   scenarios: () => get<Scenario[]>('/api/scenarios'),
