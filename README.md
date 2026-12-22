@@ -41,7 +41,7 @@ keeps a tamper-evident record of everything, and writes the deviation report.
   draws, and a fix is recommended only if it clearly helps.
 - **Nothing lost, nothing counted twice.** Kafka Streams with exactly-once processing spots excursions; readings
   are stored once each, failed batches are retried, never dropped, and no decision is saved until Kafka has its
-  record. Kill the leading server mid-run and the other takes over in under a second; kill Kafka and everything
+  record. Kill the leading server mid-run and the other takes over within two seconds; kill Kafka and everything
   picks up where it stopped.
 - **A record that shows tampering.** Every event goes into a hash-chained audit trail that can be verified at any
   time, and each deviation report quotes its latest hash.

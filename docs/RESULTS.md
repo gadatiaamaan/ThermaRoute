@@ -80,11 +80,11 @@ something without warning (`docker kill`), and lets the day finish. Then it chec
 shipment's audit trail verifies, no reading was stored twice, no reading went missing without the excursion
 detector reporting it, and every shipment the simulation delivered is recorded by ThermaRoute as delivered.
 
-**Killing the leading server.** The other server took over in 0.1 seconds.
+**Killing the leading server.** The other server took over in 1.5 seconds; in earlier runs, between 0.1 and 1.5.
 
 ```
-at 18:12 simulated, with 3,642 readings stored: killing server-1
-server-2 took over after 0.1 s
+at 18:02 simulated, with 3,454 readings stored: killing server-2
+server-1 took over after 1.5 s
 run finished; ThermaRoute caught up 1 s later; checking
 audit trails broken:              0 of 100
 readings stored twice:            0
@@ -97,7 +97,7 @@ PASSED
 stopped, and the excursion detector, whose state is kept in Kafka, carried on with exactly-once processing.
 
 ```
-at 18:25 simulated, with 3,737 readings stored: killing Kafka for 30 s
+at 18:13 simulated, with 3,592 readings stored: killing Kafka for 30 s
 Kafka is back
 run finished; ThermaRoute caught up 1 s later; checking
 audit trails broken:              0 of 100
