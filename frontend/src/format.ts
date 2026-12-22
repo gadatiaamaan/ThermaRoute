@@ -43,6 +43,18 @@ export function formatPlace(place: string): string {
   return words[place] ?? place.toLowerCase().replace(/_/g, ' ')
 }
 
+const phrases: Record<string, string> = {
+  COOL_ROOM: 'in a cool room', WAREHOUSE: 'in a warehouse', RAMP: 'on the ramp', AIRCRAFT_GROUND: 'in a plane on the ground',
+  DELIVERED: 'delivered',
+}
+
+/** Where a shipment is, as said in a sentence: "on the ramp at ORD", or in flight "on the flight from RDU". */
+export function placePhrase(place: string, airport?: string | null): string {
+  if (place === 'IN_FLIGHT') return airport ? `on the flight from ${airport}` : 'in flight'
+  const said = phrases[place] ?? place.toLowerCase().replace(/_/g, ' ')
+  return airport ? `${said} at ${airport}` : said
+}
+
 export function sentence(kind: string): string {
   const text = kind.toLowerCase().replace(/_/g, ' ')
   return text.charAt(0).toUpperCase() + text.slice(1)

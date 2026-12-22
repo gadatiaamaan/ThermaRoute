@@ -130,7 +130,7 @@ public class ForecastService {
             details.put("chanceExcursion", round(forecast.chanceExcursion()));
             if (!forecast.causes().isEmpty()) {
                 var cause = forecast.causes().getFirst();
-                details.put("cause", Place.phrase(cause.place()) + " at " + cause.airport());
+                details.put("cause", Place.phrase(cause.place(), cause.airport()));
             }
             details.put("arrivalMedian", String.valueOf(forecast.arrivalMedian()));
             Kafka.confirm(kafka.send(Topics.EVENTS, shipmentId, ShipmentEvent.of(shipmentId, run.id(),

@@ -180,7 +180,11 @@ shipment's trip 300 times, ten minutes at a time, for up to 48 hours:
 - The hold temperature in flight is drawn for each flight.
 
 The chance of ruin is the share of the 300 trips in which the shipment is ruined. The forecast also gives the
-chance of any excursion, the likely and late arrival times, and where the time out of range would be spent.
+chance of any excursion, the likely and late arrival times, and what to blame: the places that took it past a hard
+limit in the trips where it was ruined that way (those that cooled it, for a limit below its range), or where it
+spent its time out of range in those ruined by time. A trip where tablets cool on a January ramp and cross 2 °C a
+minute after being taken inside blames the ramp, not the warm room. With no trip ruined, it gives where the time
+out of range would be spent.
 
 | Chance of ruin | Level |
 |---|---|

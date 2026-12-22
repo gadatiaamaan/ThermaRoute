@@ -158,8 +158,7 @@ public class EventRecorder {
     private static String where(Map<String, Object> d) {
         String place = text(d, "place");
         String airport = text(d, "airport");
-        String said = Place.phrase(place);
-        return airport == null ? said : said + " at " + airport;
+        return Place.phrase(place, airport);
     }
 
     static String text(Map<String, Object> d, String key) {

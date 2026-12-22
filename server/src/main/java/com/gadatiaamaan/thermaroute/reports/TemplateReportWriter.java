@@ -88,7 +88,7 @@ public class TemplateReportWriter implements ReportWriter {
                         .append(x.containsKey("ended") ? show(x.get("ended")) : "still out").append(" | ")
                         .append(x.getOrDefault("minutes", "")).append(" | ").append(direction(x.get("direction"))).append(" | ")
                         .append(x.getOrDefault("peakTemperature", x.get("firstTemperature"))).append(" | ")
-                        .append(sentence(Place.phrase(x.get("place")))).append(x.get("airport") == null ? "" : " at " + x.get("airport"))
+                        .append(sentence(Place.phrase(x.get("place"), x.get("airport") == null ? null : x.get("airport").toString())))
                         .append(" | ").append(x.get("outsideTemperature")).append(" |\n");
             }
             out.append('\n');

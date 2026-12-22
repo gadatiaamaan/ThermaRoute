@@ -85,7 +85,9 @@ public final class Forecaster {
         double[] minutesOut = new double[samples];
         long[] arrivals = new long[samples];
         List<Long> firstExcursions = new ArrayList<>();
+        // Where the time out of range is spent, over every trip, and what ruined the ruined ones.
         Map<String, Double> outByPlace = new HashMap<>();
+        Map<String, Double> ruinedBy = new HashMap<>();
 
         for (int k = 0; k < samples; k++) {
             long sampleSeed = seed * 0x9E3779B97F4A7C15L + k;
@@ -102,25 +104,42 @@ public final class Forecaster {
             boolean lost = false;
             Instant first = null;
             Map<String, Double> errors = new HashMap<>();
+            Map<String, Double> outHere = new HashMap<>();
+            Map<String, Double> cooled = new HashMap<>();
+            Map<String, Double> warmed = new HashMap<>();
+            Map<String, Double> blame = null;
             while (t.isBefore(end)) {
                 Segment segment = journey.at(t);
+                String where = segment.airport() + "|" + segment.place();
                 double outside = outside(segment, t, now, sampleSeed, errors, product);
+                double before = state.temperature();
                 state = ThermalModel.step(picture.container(), Unit.NOMINAL, state, outside,
                         stepMinutes / 60.0, Surroundings.powered(segment.place()));
                 t = t.plus(STEP);
-                if (t.isAfter(now) && !product.inRange(state.temperature())) {
-                    out += stepMinutes;
-                    outByPlace.merge(segment.airport() + "|" + segment.place(), stepMinutes, Double::sum);
-                    if (first == null) {
-                        first = t;
+                if (t.isAfter(now)) {
+                    double change = state.temperature() - before;
+                    (change < 0 ? cooled : warmed).merge(where, Math.abs(change), Double::sum);
+                    if (!product.inRange(state.temperature())) {
+                        out += stepMinutes;
+                        outHere.merge(where, stepMinutes, Double::sum);
+                        outByPlace.merge(where, stepMinutes, Double::sum);
+                        if (first == null) {
+                            first = t;
+                        }
                     }
                 }
-                if (product.beyondHardLimits(state.temperature()) || out >= budget) {
+                if (!lost && (product.beyondHardLimits(state.temperature()) || out >= budget)) {
                     lost = true;
+                    // Past a hard limit, the places that took it there are to blame: those that cooled it, for a
+                    // limit below the range. Out of range too long, the places it spent that time.
+                    blame = !product.beyondHardLimits(state.temperature()) ? outHere
+                            : state.temperature() < product.low() ? cooled : warmed;
+                    blame = blame.isEmpty() ? outHere : new HashMap<>(blame);
                 }
             }
             if (lost) {
                 ruined++;
+                addShares(ruinedBy, blame);
             }
             if (first != null) {
                 withExcursion++;
@@ -138,7 +157,7 @@ public final class Forecaster {
                 percentile(minutesOut, 0.9),
                 firstExcursions.isEmpty() ? null : Instant.ofEpochSecond(firstExcursions.get(firstExcursions.size() / 2)),
                 Instant.ofEpochSecond(arrivals[samples / 2]), Instant.ofEpochSecond(arrivals[(int) (samples * 0.9)]),
-                RiskLevel.of(chance), causes(outByPlace));
+                RiskLevel.of(chance), causes(ruinedBy.isEmpty() ? outByPlace : ruinedBy));
     }
 
     // When each flight leaves and arrives, in one version of events.
@@ -275,12 +294,24 @@ public final class Forecaster {
                 List.of());
     }
 
-    private static List<Forecast.Cause> causes(Map<String, Double> outByPlace) {
-        double total = outByPlace.values().stream().mapToDouble(Double::doubleValue).sum();
+    /** Adds one trip's blame to the total, as shares of one, so every ruined trip counts the same. */
+    private static void addShares(Map<String, Double> total, Map<String, Double> trip) {
+        double sum = trip.values().stream().mapToDouble(Double::doubleValue).sum();
+        if (sum > 0) {
+            trip.forEach((where, amount) -> total.merge(where, amount / sum, Double::sum));
+        }
+    }
+
+    /**
+     * The places most to blame, each with its share: what ruined the trips that were ruined, or, if none was, where
+     * the time out of range was spent.
+     */
+    private static List<Forecast.Cause> causes(Map<String, Double> byPlace) {
+        double total = byPlace.values().stream().mapToDouble(Double::doubleValue).sum();
         if (total == 0) {
             return List.of();
         }
-        return outByPlace.entrySet().stream().sorted(Map.Entry.<String, Double>comparingByValue().reversed()).limit(3)
+        return byPlace.entrySet().stream().sorted(Map.Entry.<String, Double>comparingByValue().reversed()).limit(3)
                 .map(e -> {
                     String[] key = e.getKey().split("\\|");
                     return new Forecast.Cause(key[0], key[1], Math.round(e.getValue() / total * 100) / 100.0);

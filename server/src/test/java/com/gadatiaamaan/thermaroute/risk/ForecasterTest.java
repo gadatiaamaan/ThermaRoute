@@ -115,4 +115,25 @@ class ForecasterTest {
         assertThat(options).filteredOn(o -> o.kind() == Option.Kind.REBOOK)
                 .allSatisfy(o -> assertThat(o.flights()).isNotEmpty());
     }
+
+    @Test
+    void aShipmentRuinedByTheColdIsBlamedOnWhereItGotCold() {
+        // Tablets in a blanket from Raleigh to Chicago in the January cold snap. They cool in Raleigh's warehouse
+        // and on Chicago's ramp, and are then taken into a room kept at 20 °C, where they may still cross their
+        // 2 °C limit before they warm up. The warm room is never to blame.
+        World january = ReplayWorld.of("2024-01-16");
+        Flight flight = january.flights().departing("RDU", Instant.parse("2024-01-16T15:00:00Z"),
+                Instant.parse("2024-01-16T16:00:00Z")).stream()
+                .filter(f -> f.destination().equals("ORD") && !f.cancelled()).findFirst().orElseThrow();
+        Instant tendered = flight.scheduledDeparture().minus(Duration.ofHours(3));
+        KnownLeg leg = new KnownLeg(flight.id(), flight.origin(), flight.destination(), flight.scheduledDeparture(),
+                flight.scheduledArrival(), LegStatus.PLANNED, null, null);
+        Picture picture = new Picture("T-1", Products.TABLETS, Containers.BLANKET, tendered, "RDU", "ORD", List.of(leg),
+                Set.of(), ThermalModel.packed(Containers.BLANKET), tendered, 0, false, false,
+                january.coolRoom("RDU") ? Place.COOL_ROOM : Place.WAREHOUSE, "RDU");
+        Forecast forecast = new Forecaster(january, 300).forecast(picture, tendered, 7);
+        assertThat(forecast.chanceRuined()).isGreaterThan(0.1);
+        assertThat(forecast.causes()).isNotEmpty();
+        assertThat(forecast.causes()).noneMatch(c -> c.place().equals("COOL_ROOM") || c.place().equals("IN_FLIGHT"));
+    }
 }

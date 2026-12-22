@@ -35,8 +35,9 @@ keeps a tamper-evident record of everything, and writes the deviation report.
 - **Fixes compared fairly.** Keeping the plan, holding in a cool room and rebooking are forecast on the same random
   draws, and a fix is recommended only if it clearly helps.
 - **Nothing lost, nothing counted twice.** Kafka Streams with exactly-once processing spots excursions; readings
-  are stored once each, and failed batches are retried, never dropped. Kill the leading server mid-run and the
-  other takes over in seconds.
+  are stored once each, failed batches are retried, never dropped, and no decision is saved until Kafka has its
+  record. Kill the leading server mid-run and the other takes over in under a second; kill Kafka and everything
+  picks up where it stopped.
 - **A record that shows tampering.** Every event goes into a hash-chained audit trail that can be verified at any
   time, and each deviation report quotes its latest hash.
 - **Reports that stick to the facts.** Written by a template, or by Gemini with a free key; every number, time,
@@ -46,7 +47,7 @@ keeps a tamper-evident record of everything, and writes the deviation report.
 
 ## Quick start
 
-You need [Docker](https://www.docker.com/products/docker-desktop/) with at least 6 GB of memory.
+You need [Docker](https://www.docker.com/products/docker-desktop/) with at least 4 GB of memory.
 
 ```bash
 git clone https://github.com/gadatiaamaan/ThermaRoute.git
@@ -100,7 +101,7 @@ Kafka. [Architecture](docs/ARCHITECTURE.md) has the details.
 ```bash
 cd server && ./mvnw verify        # unit tests, then whole days end to end with TimescaleDB and Kafka in Docker
 cd frontend && npm test           # the replay engine
-python3 scripts/crash-test.py     # kills the leading server mid-run and checks nothing was lost
+python3 scripts/crash-test.py     # kills the leading server mid-run (or Kafka, with --kill kafka) and checks nothing was lost
 python3 scripts/load-test.py      # how many shipments it keeps up with
 ```
 

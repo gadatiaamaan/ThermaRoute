@@ -27,6 +27,20 @@ public enum Place {
         };
     }
 
+    /**
+     * Where a shipment is, with the airport, as said in a sentence: "on the ramp at ORD". In flight, the airport is
+     * the one the flight left: "on the flight from RDU".
+     */
+    public static String phrase(Object name, String airport) {
+        if (airport == null) {
+            return phrase(name);
+        }
+        if (name != null && name.toString().equals(IN_FLIGHT.name())) {
+            return "on the flight from " + airport;
+        }
+        return phrase(name) + " at " + airport;
+    }
+
     /** The phrase for a place's name, or "somewhere unknown" for none or one not known. */
     public static String phrase(Object name) {
         if (name == null) {

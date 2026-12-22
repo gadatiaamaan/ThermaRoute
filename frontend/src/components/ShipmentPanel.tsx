@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { live, type Report, type Verification } from '../data/api'
 import type { Replay } from '../data/replay'
 import type { Option, Shipment } from '../data/types'
-import { formatClock, formatMinutes, formatMoney, formatPercent, formatPlace, formatTemperature, formatTime, sentence } from '../format'
+import { formatClock, formatMinutes, formatMoney, formatPercent, formatPlace, formatTemperature, formatTime, placePhrase, sentence } from '../format'
 import { TimeChart } from '../charts/TimeChart'
 import { Status } from './Status'
 
@@ -156,7 +156,7 @@ export function describe(kind: string, d: Record<string, unknown>): string {
     case 'REBOOKED': return d.stranded ? `No flight could be found from ${s('airport')}` :
       `Rebooked by ${s('by') === 'THERMAROUTE' ? 'ThermaRoute' : 'the airline'} onto ${(d.flights as { flight: string }[]).map((f) => f.flight).join(', ')}`
     case 'DELIVERED': return `Delivered at ${s('airport')}`
-    case 'EXCURSION_STARTED': return `Left its range at ${Number(d.temperature).toFixed(1)} °C, ${formatPlace(s('place')).toLowerCase()}${d.airport ? ` at ${s('airport')}` : ''}`
+    case 'EXCURSION_STARTED': return `Left its range at ${Number(d.temperature).toFixed(1)} °C, ${placePhrase(s('place'), d.airport ? s('airport') : null)}`
     case 'EXCURSION_ENDED': return `Back in range after ${d.minutes} min, peak ${Number(d.peak).toFixed(1)} °C`
     case 'STABILITY_HALF_USED': return `Half of its allowed time out of range used`
     case 'STABILITY_USED_UP': return `All of its allowed time out of range used: ruined`
