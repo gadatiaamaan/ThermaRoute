@@ -66,6 +66,10 @@ class RunIT {
                 select count(distinct (r.shipment_id, r.sequence)) from readings r join shipments s on s.id = r.shipment_id
                 where s.run_id = ?""").param(run.id()).query(Long.class).single();
         assertThat(readings).isEqualTo(distinct);
+        // No tracker ever really goes quiet, except in flight for those that keep their readings, so any alert
+        // about one would be a false alarm, even with the day played 4,000 times faster than real time.
+        assertThat(db.sql("select count(*) from alerts where run_id = ? and kind = 'TRACKER_SILENT'")
+                .param(run.id()).query(Long.class).single()).isZero();
         assertThat(db.sql("select count(*) from forecasts f join shipments s on s.id = f.shipment_id where s.run_id = ?")
                 .param(run.id()).query(Long.class).single()).isGreaterThan(25);
 

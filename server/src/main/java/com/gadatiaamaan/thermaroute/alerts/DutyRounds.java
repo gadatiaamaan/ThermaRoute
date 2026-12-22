@@ -8,7 +8,9 @@ import com.gadatiaamaan.thermaroute.run.RunRepository;
 import com.gadatiaamaan.thermaroute.tracking.ShipmentViews;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -17,7 +19,11 @@ import org.springframework.stereotype.Component;
  * Runs on the leader: sends unanswered alerts up the chain, and notices trackers that have gone quiet.
  *
  * A tracker that sends live should be heard from every five minutes. One that keeps its readings while flying
- * is only expected to be quiet in the air.
+ * is only expected to be quiet in the air, and is given the same time from landing to send what it kept.
+ *
+ * Silence is measured against the newest reading received from any tracker, not the clock. If readings are only
+ * slow to come through, every tracker looks quiet at once, and that is a problem with the pipeline, which the
+ * consumer lag metrics show, not with the trackers.
  */
 @Component
 public class DutyRounds {
@@ -53,12 +59,17 @@ public class DutyRounds {
     }
 
     void watchTrackers(Run run, Instant now) {
-        Instant quietSince = now.minus(SILENT_AFTER);
+        Instant newest = db.sql("select max(read_at) from shipments where run_id = ?").params(run.id())
+                .query(OffsetDateTime.class).list().stream().filter(Objects::nonNull).findFirst()
+                .map(OffsetDateTime::toInstant).orElse(now);
+        Instant quietSince = (newest.isBefore(now) ? newest : now).minus(SILENT_AFTER);
         List<String> silent = db.sql("""
-                select id from shipments
-                where run_id = ? and status <> 'DELIVERED' and tendered_at <= ?
-                  and coalesce(read_at, tendered_at) <= ?
-                  and not (tracker = 'BUFFERS_IN_FLIGHT' and status = 'IN_FLIGHT')
+                select s.id from shipments s
+                where s.run_id = ? and s.status <> 'DELIVERED' and s.tendered_at <= ?
+                  and not (s.tracker = 'BUFFERS_IN_FLIGHT' and s.status = 'IN_FLIGHT')
+                  and greatest(coalesce(s.read_at, s.tendered_at),
+                               case when s.tracker = 'BUFFERS_IN_FLIGHT'
+                                    then (select max(l.arrived_at) from legs l where l.shipment_id = s.id) end) <= ?
                 """).params(run.id(), utc(quietSince), utc(quietSince)).query(String.class).list();
         for (String id : silent) {
             views.basics(id).ifPresent(s -> alerts.open(s, AlertService.TRACKER_SILENT, "MEDIUM",
