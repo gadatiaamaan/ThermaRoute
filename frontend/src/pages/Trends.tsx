@@ -9,18 +9,17 @@ const PRODUCTS = [
   { code: 'VACCINE', label: 'Influenza vaccine, 2 to 8 °C' },
   { code: 'FROZEN_VACCINE', label: 'Frozen vaccine, −25 to −15 °C' },
 ]
+/** What each product can travel in. A blanket is offered for refrigerated products too, to show why they don't. */
 const CONTAINERS: Record<string, { code: string; label: string }[]> = {
-  default: [
-    { code: 'BLANKET', label: 'Thermal blanket' },
+  refrigerated: [
     { code: 'BOX_24', label: 'Passive box, 24 hours' },
     { code: 'BOX_48', label: 'Passive box, 48 hours' },
     { code: 'BOX_96', label: 'Passive box, 96 hours' },
-    { code: 'ACTIVE', label: 'Active container' },
+    { code: 'ACTIVE', label: 'Active container, 5 °C' },
+    { code: 'BLANKET', label: 'Thermal blanket' },
   ],
-  FROZEN_VACCINE: [
-    { code: 'FROZEN_BOX', label: 'Frozen box, 72 hours' },
-    { code: 'ACTIVE', label: 'Active container' },
-  ],
+  TABLETS: [{ code: 'BLANKET', label: 'Thermal blanket' }],
+  FROZEN_VACCINE: [{ code: 'FROZEN_BOX', label: 'Frozen box, 72 hours' }],
 }
 
 /** Sequential blue, light to dark, for one magnitude. */
@@ -36,7 +35,7 @@ export function Trends({ isLive }: { isLive: boolean }) {
   const [measure, setMeasure] = useState<'excursion' | 'late'>('excursion')
   const [table, setTable] = useState(false)
   const [hover, setHover] = useState<string | null>(null)
-  const containers = CONTAINERS[product] ?? CONTAINERS.default
+  const containers = CONTAINERS[product] ?? CONTAINERS.refrigerated
   const chosen = containers.some((c) => c.code === container) ? container : containers[0].code
   // A recording holds every choice; a live server is asked for each one as it is chosen.
   useEffect(() => {
@@ -57,11 +56,12 @@ export function Trends({ isLive }: { isLive: boolean }) {
           Each square plays out a departure 400 times, with the weather and delays that were usual at that airport, month
           and hour in 2024: out to the ramp, into the hold, any delay, and two hours of flight, with the box packed as rated.
           It shows the chance the product leaves its range on the way out. Hours are local to the airport. Insulated boxes and
-          active containers keep their contents in range on the way out at every airport, in every month; the risk is in what
-          travels under a thermal blanket, which is why this opens on room-temperature tablets.
+          active containers almost never leave their range on the way out: at worst 0.3% of the time, for a 24-hour box leaving
+          Charlotte on a July evening. The risk is in what travels under a thermal blanket, which is why this opens on
+          room-temperature tablets.
         </p>
         <div className="controls" style={{ marginBottom: 0 }}>
-          <select value={product} onChange={(e) => setProduct(e.target.value)} aria-label="Product">
+          <select value={product} onChange={(e) => { setProduct(e.target.value); setContainer((CONTAINERS[e.target.value] ?? CONTAINERS.refrigerated)[0].code) }} aria-label="Product">
             {PRODUCTS.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}
           </select>
           <select value={chosen} onChange={(e) => setContainer(e.target.value)} aria-label="Container">

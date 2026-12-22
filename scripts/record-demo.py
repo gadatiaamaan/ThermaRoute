@@ -49,8 +49,14 @@ def play(base, scenario, policy, args):
     return run["id"]
 
 
-TREND_PRODUCTS = ["INSULIN", "VACCINE", "TABLETS", "FROZEN_VACCINE"]
-TREND_CONTAINERS = ["BLANKET", "BOX_24", "BOX_48", "BOX_96", "ACTIVE", "FROZEN_BOX"]
+# What each product can travel in, as the dashboard offers it.
+TREND_CONTAINERS = {
+    "TABLETS": ["BLANKET"],
+    "INSULIN": ["BOX_24", "BOX_48", "BOX_96", "ACTIVE", "BLANKET"],
+    "VACCINE": ["BOX_24", "BOX_48", "BOX_96", "ACTIVE", "BLANKET"],
+    "FROZEN_VACCINE": ["FROZEN_BOX"],
+}
+TREND_PRODUCTS = list(TREND_CONTAINERS)
 TREND_HOURS = [6, 10, 15, 20]
 
 
@@ -59,8 +65,7 @@ def save_trends(base):
     print("trends ", end="", flush=True)
     airports, cells, context = None, {}, {}
     for product in TREND_PRODUCTS:
-        containers = ["FROZEN_BOX", "ACTIVE"] if product == "FROZEN_VACCINE" else [c for c in TREND_CONTAINERS if c != "FROZEN_BOX"]
-        for container in containers:
+        for container in TREND_CONTAINERS[product]:
             for hour in TREND_HOURS:
                 rows = call(base, "GET", f"/api/trends/departures?product={product}&container={container}&hour={hour}")
                 airports = airports or sorted({r["airport"] for r in rows})
