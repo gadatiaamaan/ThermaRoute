@@ -1,0 +1,115 @@
+import { useEffect, useState } from 'react'
+import { demo, type TrendFile } from '../data/api'
+import { formatMinutes, formatPercent } from '../format'
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const PRODUCTS = [
+  { code: 'INSULIN', label: 'Insulin, 2 to 8 °C' },
+  { code: 'VACCINE', label: 'Influenza vaccine, 2 to 8 °C' },
+  { code: 'TABLETS', label: 'Oncology tablets, 15 to 25 °C' },
+  { code: 'FROZEN_VACCINE', label: 'Frozen vaccine, −25 to −15 °C' },
+]
+const CONTAINERS: Record<string, { code: string; label: string }[]> = {
+  default: [
+    { code: 'BLANKET', label: 'Thermal blanket' },
+    { code: 'BOX_24', label: 'Passive box, 24 hours' },
+    { code: 'BOX_48', label: 'Passive box, 48 hours' },
+    { code: 'BOX_96', label: 'Passive box, 96 hours' },
+    { code: 'ACTIVE', label: 'Active container' },
+  ],
+  FROZEN_VACCINE: [
+    { code: 'FROZEN_BOX', label: 'Frozen box, 72 hours' },
+    { code: 'ACTIVE', label: 'Active container' },
+  ],
+}
+
+/** Sequential blue, light to dark, for one magnitude. */
+const RAMP = ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e']
+const shade = (share: number) => RAMP[Math.min(RAMP.length - 1, Math.floor(share * RAMP.length))]
+
+export function Trends() {
+  const [data, setData] = useState<TrendFile | null>(null)
+  const [product, setProduct] = useState('INSULIN')
+  const [container, setContainer] = useState('BLANKET')
+  const [hour, setHour] = useState(15)
+  const [measure, setMeasure] = useState<'excursion' | 'late'>('excursion')
+  const [table, setTable] = useState(false)
+  const [hover, setHover] = useState<string | null>(null)
+  useEffect(() => { demo.trends().then(setData, () => setData(null)) }, [])
+
+  const containers = CONTAINERS[product] ?? CONTAINERS.default
+  const chosen = containers.some((c) => c.code === container) ? container : containers[0].code
+  const cells = data?.cells[`${product}|${chosen}|${hour}`]
+  const context = data?.context[String(hour)]
+
+  return (
+    <div className="stack">
+      <div className="card">
+        <h2>When and where is it risky to send medicine?</h2>
+        <p className="muted" style={{ maxWidth: 780 }}>
+          Each square plays out a departure 400 times, from 2024's recorded weather and delays at that airport, month
+          and hour: out to the ramp, into the hold, any delay, and two hours of flight. It shows the chance the product leaves
+          its range on the way out. Hours are local to the airport.
+        </p>
+        <div className="controls" style={{ marginBottom: 0 }}>
+          <select value={product} onChange={(e) => setProduct(e.target.value)} aria-label="Product">
+            {PRODUCTS.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}
+          </select>
+          <select value={chosen} onChange={(e) => setContainer(e.target.value)} aria-label="Container">
+            {containers.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+          </select>
+          <div className="segmented" role="group" aria-label="Departure hour">
+            {(data?.hours ?? [6, 10, 15, 20]).map((h) => <button key={h} aria-pressed={hour === h} onClick={() => setHour(h)}>{String(h).padStart(2, '0')}:00</button>)}
+          </div>
+          <div className="segmented" role="group" aria-label="Measure">
+            <button aria-pressed={measure === 'excursion'} onClick={() => setMeasure('excursion')}>Leaves its range</button>
+            <button aria-pressed={measure === 'late'} onClick={() => setMeasure('late')}>Flight an hour late</button>
+          </div>
+          <div className="spacer" />
+          <div className="segmented" role="group" aria-label="View">
+            <button aria-pressed={!table} onClick={() => setTable(false)}>Chart</button>
+            <button aria-pressed={table} onClick={() => setTable(true)}>Table</button>
+          </div>
+        </div>
+      </div>
+      <div className="card">
+        {!data || !cells || !context ? <p className="muted">The trends haven't been recorded yet.</p> : (
+          <>
+            <div className="card-head">
+              <h3>{measure === 'excursion' ? 'Chance of leaving the range, by airport and month' : 'Chance the flight leaves an hour or more late'}</h3>
+              <div className="spacer" />
+              <span className="small muted">0%</span><span className="gradient" /><span className="small muted">100%</span>
+            </div>
+            <div className="table-wrap" style={{ maxHeight: 'none' }}>
+              <table className={table ? '' : 'heatmap'}>
+                <thead><tr><th>Airport</th>{MONTHS.map((m) => <th key={m}>{m}</th>)}</tr></thead>
+                <tbody>
+                  {data.airports.map((airport, a) => (
+                    <tr key={airport} style={{ cursor: 'default' }}>
+                      <td className="small">{airport}</td>
+                      {MONTHS.map((month, m) => {
+                        const i = a * 12 + m
+                        const [chance, minutes] = cells[i]
+                        const [late, air] = context[i]
+                        const share = measure === 'excursion' ? chance : late
+                        const id = `${airport}-${m}`
+                        const tip = `${airport} in ${month} at ${String(hour).padStart(2, '0')}:00: ${formatPercent(chance)} chance of leaving the range, typically ${formatMinutes(minutes)} out. ${formatPercent(late)} of flights an hour late. Air ${air.toFixed(0)} °C on average.`
+                        return table ? (
+                          <td key={m} className="num small">{formatPercent(share)}</td>
+                        ) : (
+                          <td key={m} onMouseEnter={() => setHover(id)} onMouseLeave={() => setHover(null)} title={tip}>
+                            <div className="cell" style={{ background: shade(share), outline: hover === id ? '2px solid var(--ink)' : 'none' }} aria-label={tip} />
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

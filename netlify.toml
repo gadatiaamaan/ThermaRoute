@@ -1,0 +1,28 @@
+# The demo site: the dashboard, built without a server, playing runs recorded with scripts/record-demo.py.
+# It is only static files, with no functions or database, so it fits Netlify's free plan.
+
+[build]
+  base    = "frontend"
+  publish = "dist"
+  command = "VITE_DEMO=true npm run build"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options  = "nosniff"
+    X-Frame-Options         = "DENY"
+    Referrer-Policy         = "strict-origin-when-cross-origin"
+    Content-Security-Policy = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/demo/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
