@@ -1,24 +1,28 @@
 #!/usr/bin/env python3
-"""Kills the server that is running the simulation, mid-run, and checks that nothing was lost.
+"""Kills the server that is running the simulation, or Kafka, mid-run, and checks that nothing was lost.
 
 Needs the full stack:  docker compose up -d --build
 
   1. Starts a run, and waits for the evening rush, with readings being stored steadily.
   2. Finds the leader, and kills its container without warning (docker kill, like a crash or a lost machine).
-  3. Waits for the other server to take over, and for the run to finish.
+     With --kill kafka, kills Kafka instead and starts it again 30 seconds later.
+  3. Waits for the other server to take over, or for Kafka to come back, and for the run to finish.
   4. Checks, from the database: every shipment's audit trail verifies, no reading was stored twice, every
      shipment's readings have no gaps the excursion detector didn't report, and every shipment the simulation
      delivered is recorded by ThermaRoute as delivered, so none of its events went missing.
 
     python3 scripts/crash-test.py
+    python3 scripts/crash-test.py --kill kafka
 """
 
+import argparse
 import json
 import subprocess
 import sys
 import time
 import urllib.request
 
+KAFKA_DOWN = 30
 SERVERS = {"server-1": "http://localhost:8080", "server-2": "http://localhost:8081"}
 
 
@@ -56,7 +60,18 @@ def leader():
     return None, None
 
 
+def running(base, run_id):
+    try:
+        return get(base, f"/api/runs/{run_id}")["status"] == "RUNNING"
+    except OSError:
+        return True
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--kill", choices=["leader", "kafka"], default="leader",
+                        help="the leading server (the default), or Kafka itself")
+    args = parser.parse_args()
     name, base = None, None
     for _ in range(30):
         name, base = leader()
@@ -76,22 +91,29 @@ def main():
         if now >= run["simStart"][:11] + "18:00" and before >= 1000:
             break
         time.sleep(2)
-    print(f"at {now[11:16]} simulated, with {before:,} readings stored: killing {name}")
-    subprocess.run(["docker", "compose", "kill", name], check=True, capture_output=True)
-    killed = time.time()
+    if args.kill == "kafka":
+        print(f"at {now[11:16]} simulated, with {before:,} readings stored: killing Kafka for {KAFKA_DOWN} s")
+        subprocess.run(["docker", "compose", "kill", "kafka"], check=True, capture_output=True)
+        time.sleep(KAFKA_DOWN)
+        subprocess.run(["docker", "compose", "start", "kafka"], check=True, capture_output=True)
+        print("Kafka is back")
+        other = name
+    else:
+        print(f"at {now[11:16]} simulated, with {before:,} readings stored: killing {name}")
+        subprocess.run(["docker", "compose", "kill", name], check=True, capture_output=True)
+        killed = time.time()
+        other = next(n for n in SERVERS if n != name)
+        while True:
+            try:
+                if get(SERVERS[other], "/api/status")["leader"]:
+                    break
+            except OSError:
+                pass
+            time.sleep(0.5)
+        print(f"{other} took over after {time.time() - killed:.1f} s")
+        subprocess.run(["docker", "compose", "start", name], check=True, capture_output=True)
 
-    other = next(n for n in SERVERS if n != name)
-    while True:
-        try:
-            if get(SERVERS[other], "/api/status")["leader"]:
-                break
-        except OSError:
-            pass
-        time.sleep(0.5)
-    print(f"{other} took over after {time.time() - killed:.1f} s")
-    subprocess.run(["docker", "compose", "start", name], check=True, capture_output=True)
-
-    while get(SERVERS[other], f"/api/runs/{run['id']}")["status"] == "RUNNING":
+    while running(SERVERS[other], run["id"]):
         time.sleep(3)
     # The simulation has finished; give ThermaRoute up to three minutes to record the last messages.
     finished = time.time()
