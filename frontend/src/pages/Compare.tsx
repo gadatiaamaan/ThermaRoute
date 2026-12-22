@@ -29,7 +29,7 @@ export function Compare({ index }: { index: DemoEntry[] }) {
           Each day was played twice with the same {index[0].watch.shipments} shipments, the same flights, the same weather and the
           same random draws. With <strong>warn only</strong>, ThermaRoute raises alerts and forecasts but nobody acts on them. With{' '}
           <strong>warn and act</strong>, its duty rules apply the recommended fix as soon as a shipment's chance of ruin passes 20%,
-          when the fix lowers that chance by at least 10 points and by at least a quarter.
+          when the fix lowers that chance by at least 10 points and by at least a quarter, at most twice for each shipment.
         </p>
         <div className="tiles" style={{ marginBottom: 0 }}>
           <div className="card tile"><div className="label">Shipments saved, all days</div><div className="value">{saved}</div>

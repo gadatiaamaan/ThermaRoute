@@ -47,8 +47,8 @@ export function Trends() {
       <div className="card">
         <h2>When and where is it risky to send medicine?</h2>
         <p className="muted" style={{ maxWidth: 780 }}>
-          Each square plays out a departure 400 times, from 2024's recorded weather and delays at that airport, month
-          and hour: out to the ramp, into the hold, any delay, and two hours of flight. It shows the chance the product leaves
+          Each square plays out a departure 400 times, with the weather and delays that were usual at that airport, month
+          and hour in 2024: out to the ramp, into the hold, any delay, and two hours of flight, with the box packed as rated. It shows the chance the product leaves
           its range on the way out. Hours are local to the airport.
         </p>
         <div className="controls" style={{ marginBottom: 0 }}>

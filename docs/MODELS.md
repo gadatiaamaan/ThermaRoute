@@ -125,8 +125,9 @@ until the last of them melts. In the simulation, each box starts anywhere from 5
 forecasts know that spread but not the box, so each of their trips draws how the box was packed, until a reading
 shows the packs are spent.
 
-Shippers pack for the trip they expect: half of the refrigerated shipments planned to take 14 hours or less go in
-24-hour boxes, which are cheaper and have little to spare if the trip runs long. Room-temperature tablets travel
+Shippers pack for the trip they expect: of the shipments planned to take 14 hours or less, half of the insulin and
+vaccine, and three in ten of the antibodies, go in 24-hour boxes, which are cheaper and have little to spare if the
+trip runs long. Room-temperature tablets travel
 under thermal blankets, which only slow change down; they are where most of the risk is.
 
 What is around a container depends on where it is:
