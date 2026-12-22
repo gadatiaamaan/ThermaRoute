@@ -9,6 +9,7 @@ import com.gadatiaamaan.thermaroute.messages.Topics;
 import com.gadatiaamaan.thermaroute.run.Leadership;
 import com.gadatiaamaan.thermaroute.run.Run;
 import com.gadatiaamaan.thermaroute.run.RunRepository;
+import com.gadatiaamaan.thermaroute.thermal.Place;
 import com.gadatiaamaan.thermaroute.world.Worlds;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -130,7 +131,7 @@ public class ForecastService {
             details.put("chanceExcursion", round(forecast.chanceExcursion()));
             if (!forecast.causes().isEmpty()) {
                 var cause = forecast.causes().getFirst();
-                details.put("cause", cause.place().toLowerCase().replace('_', ' ') + " at " + cause.airport());
+                details.put("cause", Place.phrase(cause.place()) + " at " + cause.airport());
             }
             details.put("arrivalMedian", String.valueOf(forecast.arrivalMedian()));
             kafka.send(Topics.EVENTS, shipmentId, ShipmentEvent.of(shipmentId, run.id(), EventKind.RISK_CHANGED, now,

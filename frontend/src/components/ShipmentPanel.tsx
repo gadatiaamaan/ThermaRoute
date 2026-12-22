@@ -27,7 +27,7 @@ export function ShipmentPanel({ replay, shipment, minute, isLive, onClose }: Pro
   // When and why it was ruined, once it has been.
   const ruin = events.find((e) => e[2] === 'HARD_LIMIT_CROSSED' || e[2] === 'STABILITY_USED_UP')
   const ruinReason = ruin && (ruin[2] === 'HARD_LIMIT_CROSSED'
-    ? `Reached ${Number(ruin[3].temperature).toFixed(1)} °C, past its ${ruin[3].limit} °C limit, at ${formatClock(timeOf(ruin[1]))}`
+    ? `Reached ${Number(ruin[3].temperature).toFixed(1)} °C, ${Number(ruin[3].temperature) < Number(ruin[3].limit) ? 'below' : 'above'} its ${ruin[3].limit} °C limit, at ${formatClock(timeOf(ruin[1]))}`
     : `Used all its allowed time out of range at ${formatClock(timeOf(ruin[1]))}`)
   const markers = ruin ? [{ minute: ruin[1], label: 'Ruined' }] : []
 
@@ -160,7 +160,7 @@ export function describe(kind: string, d: Record<string, unknown>): string {
     case 'EXCURSION_ENDED': return `Back in range after ${d.minutes} min, peak ${Number(d.peak).toFixed(1)} °C`
     case 'STABILITY_HALF_USED': return `Half of its allowed time out of range used`
     case 'STABILITY_USED_UP': return `All of its allowed time out of range used: ruined`
-    case 'HARD_LIMIT_CROSSED': return `Reached ${Number(d.temperature).toFixed(1)} °C, past its limit: ruined`
+    case 'HARD_LIMIT_CROSSED': return `Reached ${Number(d.temperature).toFixed(1)} °C, ${Number(d.temperature) < Number(d.limit) ? 'below' : 'above'} its ${d.limit} °C limit: ruined`
     case 'READINGS_MISSING': return `${d.count} readings never arrived`
     case 'MONITORING_ENDED': return `Monitoring ended: ${d.readings} readings, ${d.minutesOut} min out of range`
     case 'RISK_CHANGED': return `Risk now ${sentence(s('level')).replace('_', ' ')}, ${formatPercent(Number(d.chanceRuined))} chance of ruin${d.cause ? `, mostly ${s('cause')}` : ''}`

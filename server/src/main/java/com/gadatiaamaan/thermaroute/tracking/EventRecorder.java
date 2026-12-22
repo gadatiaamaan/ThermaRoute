@@ -14,10 +14,11 @@ import com.gadatiaamaan.thermaroute.audit.AuditLog;
 import com.gadatiaamaan.thermaroute.messages.Json;
 import com.gadatiaamaan.thermaroute.messages.ShipmentEvent;
 import com.gadatiaamaan.thermaroute.messages.Topics;
+import com.gadatiaamaan.thermaroute.thermal.Place;
 import com.gadatiaamaan.thermaroute.tracking.ShipmentViews.Basics;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import java.util.Map;
-import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -105,7 +106,7 @@ public class EventRecorder {
             }
             case EXCURSION_STARTED -> {
                 views.excursionStarted(s.id(), e.at());
-                alerts.open(s, EXCURSION, "HIGH", "%s is at %.1f °C, outside %s, at %s.".formatted(s.productName(),
+                alerts.open(s, EXCURSION, "HIGH", "%s at %.1f °C, outside %s, %s.".formatted(s.productName(),
                         number(d, "temperature"), s.range(), where(d)), airport, e.at());
             }
             case EXCURSION_ENDED -> {
@@ -113,14 +114,16 @@ public class EventRecorder {
                 alerts.resolve(s, EXCURSION, e.at(), "back in range after %.0f minutes".formatted(number(d, "minutes")));
             }
             case STABILITY_HALF_USED -> alerts.open(s, STABILITY, "HIGH",
-                    "Half the time %s may spend out of range is used: %.0f of %.0f minutes.".formatted(s.productName(),
+                    "%s: half the time allowed out of range is used, %.0f of %.0f minutes.".formatted(s.productName(),
                             number(d, "minutesOut"), number(d, "budgetMinutes")), s.airport(), e.at());
             case STABILITY_USED_UP -> ruined(s, e, "Spent %.0f minutes out of range, more than the %.0f allowed."
                     .formatted(number(d, "minutesOut"), number(d, "budgetMinutes")));
-            case HARD_LIMIT_CROSSED -> ruined(s, e, "Reached %.1f °C, beyond the limit of %.0f °C."
-                    .formatted(number(d, "temperature"), number(d, "limit")));
+            case HARD_LIMIT_CROSSED -> ruined(s, e, "Reached %.1f °C, %s its %.0f °C limit."
+                    .formatted(number(d, "temperature"), number(d, "temperature") < number(d, "limit") ? "below" : "above",
+                            number(d, "limit")));
             case READINGS_MISSING -> alerts.open(s, DATA_GAP, "MEDIUM",
-                    "%.0f readings never arrived, so their temperatures are unknown.".formatted(number(d, "count")),
+                    (number(d, "count") == 1 ? "A reading never arrived, so its temperature is unknown."
+                            : "%.0f readings never arrived, so their temperatures are unknown.".formatted(number(d, "count"))),
                     s.airport(), e.at());
             case MONITORING_ENDED -> {
             }
@@ -141,8 +144,8 @@ public class EventRecorder {
     private void risk(Basics s, ShipmentEvent e) {
         String level = text(e.details(), "level");
         double chance = number(e.details(), "chanceRuined");
-        String message = "%.0f%% chance %s is ruined before delivery%s.".formatted(chance * 100, s.productName(),
-                e.details().containsKey("cause") ? ", mostly from time at " + e.details().get("cause") : "");
+        String message = "%s: %.0f%% chance of being ruined before delivery%s.".formatted(s.productName(), chance * 100,
+                e.details().containsKey("cause") ? ", mostly from time " + e.details().get("cause") : "");
         switch (level) {
             case "CRITICAL" -> alerts.open(s, RISK, "CRITICAL", message, s.airport(), e.at());
             case "AT_RISK" -> alerts.open(s, RISK, "HIGH", message, s.airport(), e.at());
@@ -155,7 +158,7 @@ public class EventRecorder {
     private static String where(Map<String, Object> d) {
         String place = text(d, "place");
         String airport = text(d, "airport");
-        String said = place == null ? "an unknown place" : place.toLowerCase().replace('_', ' ');
+        String said = Place.phrase(place);
         return airport == null ? said : said + " at " + airport;
     }
 

@@ -6,11 +6,14 @@ import com.gadatiaamaan.thermaroute.run.Leadership;
 import com.gadatiaamaan.thermaroute.run.Run;
 import com.gadatiaamaan.thermaroute.run.RunRepository;
 import com.gadatiaamaan.thermaroute.tracking.ShipmentViews;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -23,25 +26,33 @@ import org.springframework.stereotype.Component;
  *
  * Silence is measured against the newest reading received from any tracker, not the clock. If readings are only
  * slow to come through, every tracker looks quiet at once, and that is a problem with the pipeline, which the
- * consumer lag metrics show, not with the trackers.
+ * consumer lag metrics show, not with the trackers. Partitions are read at slightly different paces too, so a
+ * tracker must also stay quiet for {@link #PIPELINE_GRACE} of real time, which matters only when a day is played
+ * many times faster than it happened.
  */
 @Component
 public class DutyRounds {
 
     static final Duration SILENT_AFTER = Duration.ofMinutes(30);
+    static final Duration PIPELINE_GRACE = Duration.ofSeconds(10);
 
     private final Leadership leadership;
     private final RunRepository runs;
     private final AlertService alerts;
     private final ShipmentViews views;
     private final JdbcClient db;
+    private final Clock clock;
+    /** When each tracker was first found quiet, in real time. Only the leader keeps it. */
+    private final Map<String, Instant> quietSeen = new ConcurrentHashMap<>();
 
-    public DutyRounds(Leadership leadership, RunRepository runs, AlertService alerts, ShipmentViews views, JdbcClient db) {
+    public DutyRounds(Leadership leadership, RunRepository runs, AlertService alerts, ShipmentViews views, JdbcClient db,
+                      Clock clock) {
         this.leadership = leadership;
         this.runs = runs;
         this.alerts = alerts;
         this.views = views;
         this.db = db;
+        this.clock = clock;
     }
 
     @Scheduled(fixedDelay = 1000, initialDelay = 1500)
@@ -71,7 +82,13 @@ public class DutyRounds {
                                case when s.tracker = 'BUFFERS_IN_FLIGHT'
                                     then (select max(l.arrived_at) from legs l where l.shipment_id = s.id) end) <= ?
                 """).params(run.id(), utc(quietSince), utc(quietSince)).query(String.class).list();
+        Instant realNow = clock.instant();
+        quietSeen.keySet().retainAll(silent);
         for (String id : silent) {
+            Instant first = quietSeen.computeIfAbsent(id, k -> realNow);
+            if (Duration.between(first, realNow).compareTo(PIPELINE_GRACE) < 0) {
+                continue;
+            }
             views.basics(id).ifPresent(s -> alerts.open(s, AlertService.TRACKER_SILENT, "MEDIUM",
                     "No reading from the tracker for over 30 minutes.", s.airport(), now));
         }

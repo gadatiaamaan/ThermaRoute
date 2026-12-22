@@ -2,6 +2,7 @@ package com.gadatiaamaan.thermaroute.reports;
 
 import static com.gadatiaamaan.thermaroute.reports.Times.show;
 
+import com.gadatiaamaan.thermaroute.thermal.Place;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
@@ -25,7 +26,7 @@ public class TemplateReportWriter implements ReportWriter {
         out.append("# Temperature deviation report: ").append(s.get("id")).append("\n\n");
         out.append("## Shipment\n\n");
         out.append("- Product: ").append(s.get("product")).append(", labelled for ").append(s.get("labelRange"))
-                .append(", ruined beyond ").append(s.get("hardLimits")).append('\n');
+                .append(", ruined at once outside ").append(s.get("hardLimits")).append('\n');
         out.append("- Allowed time out of range: ").append(s.get("budgetMinutes")).append(" minutes in all\n");
         out.append("- Packed in: ").append(s.get("container")).append('\n');
         out.append("- From ").append(s.get("shipper")).append(" at ").append(s.get("from")).append(" to ")
@@ -41,8 +42,9 @@ public class TemplateReportWriter implements ReportWriter {
         if (count == 0) {
             out.append("The product stayed within ").append(s.get("labelRange")).append(" for the whole trip.");
         } else {
-            out.append("The product left ").append(s.get("labelRange")).append(' ').append(count)
-                    .append(count == 1 ? " time" : " times").append(", for %.0f minutes in all".formatted(minutes))
+            out.append("The product left ").append(s.get("labelRange")).append(' ')
+                    .append(count == 1 ? "once" : count == 2 ? "twice" : count + " times")
+                    .append(", for %.0f minutes in all".formatted(minutes))
                     .append(" of the ").append(s.get("budgetMinutes")).append(" allowed.");
         }
         out.append(ruined ? " It can no longer be used: " + s.get("ruinedReason")
@@ -84,9 +86,9 @@ public class TemplateReportWriter implements ReportWriter {
             for (var x : f.excursions()) {
                 out.append("| ").append(show(x.get("started"))).append(" | ")
                         .append(x.containsKey("ended") ? show(x.get("ended")) : "still out").append(" | ")
-                        .append(x.getOrDefault("minutes", "")).append(" | ").append(x.get("direction")).append(" | ")
+                        .append(x.getOrDefault("minutes", "")).append(" | ").append(direction(x.get("direction"))).append(" | ")
                         .append(x.getOrDefault("peakTemperature", x.get("firstTemperature"))).append(" | ")
-                        .append(place(x.get("place"))).append(x.get("airport") == null ? "" : " at " + x.get("airport"))
+                        .append(sentence(Place.phrase(x.get("place")))).append(x.get("airport") == null ? "" : " at " + x.get("airport"))
                         .append(" | ").append(x.get("outsideTemperature")).append(" |\n");
             }
             out.append('\n');
@@ -113,7 +115,7 @@ public class TemplateReportWriter implements ReportWriter {
                     }
                     out.append('.');
                 } else {
-                    out.append(" Last with ").append(a.get("lastWith")).append('.');
+                    out.append(" Not acknowledged; last with ").append(lastWith(a.get("lastWith"))).append('.');
                 }
                 out.append('\n');
             }
@@ -131,8 +133,18 @@ public class TemplateReportWriter implements ReportWriter {
         return out.toString();
     }
 
-    private static String place(Object place) {
-        return place == null ? "unknown" : place.toString().toLowerCase().replace('_', ' ');
+    private static String direction(Object direction) {
+        return "HIGH".equals(direction) ? "Too warm" : "LOW".equals(direction) ? "Too cold" : String.valueOf(direction);
+    }
+
+    private static String sentence(String phrase) {
+        return phrase.isEmpty() ? phrase : Character.toUpperCase(phrase.charAt(0)) + phrase.substring(1);
+    }
+
+    /** "Station agent at IAH" becomes "the station agent at IAH", and so on. */
+    private static String lastWith(Object role) {
+        String said = String.valueOf(role);
+        return said.startsWith("Quality") ? "quality assurance" : "the " + Character.toLowerCase(said.charAt(0)) + said.substring(1);
     }
 
     static double number(Object value) {

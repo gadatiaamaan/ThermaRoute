@@ -13,5 +13,29 @@ public enum Place {
     /** In the hold during the flight. */
     IN_FLIGHT,
     /** Handed over at the destination. Monitoring has stopped. */
-    DELIVERED
+    DELIVERED;
+
+    /** Where this is, as said in a sentence: "on the ramp", "in a plane on the ground". */
+    public String phrase() {
+        return switch (this) {
+            case COOL_ROOM -> "in a cool room";
+            case WAREHOUSE -> "in a warehouse";
+            case RAMP -> "on the ramp";
+            case AIRCRAFT_GROUND -> "in a plane on the ground";
+            case IN_FLIGHT -> "in flight";
+            case DELIVERED -> "delivered";
+        };
+    }
+
+    /** The phrase for a place's name, or "somewhere unknown" for none or one not known. */
+    public static String phrase(Object name) {
+        if (name == null) {
+            return "somewhere unknown";
+        }
+        try {
+            return valueOf(name.toString()).phrase();
+        } catch (IllegalArgumentException e) {
+            return "somewhere unknown";
+        }
+    }
 }
