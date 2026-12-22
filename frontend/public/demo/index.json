@@ -1,0 +1,140 @@
+[
+  {
+    "scenario": {
+      "id": "2024-01-16",
+      "name": "Arctic blast",
+      "summary": "Air from the Arctic pushed Chicago to -16 \u00b0F on January 16, 2024. Refrigerated medicine that must stay above 2 \u00b0C can freeze within an hour on a ramp that cold, and storms had cancelled flights across the Midwest.",
+      "flightsThatDay": 2323,
+      "cancelledShare": 0.1102,
+      "hourLateShare": 0.2368
+    },
+    "watch": {
+      "id": 3,
+      "scenario": "2024-01-16",
+      "policy": "WATCH",
+      "seed": 2024,
+      "status": "FINISHED",
+      "shipments": 150,
+      "delivered": 150,
+      "ruined": 13,
+      "valueLostUsd": 6188000,
+      "withExcursion": 41,
+      "minutesOut": 18403,
+      "deliveredLate": 15,
+      "fixesApplied": 0,
+      "alerts": 182
+    },
+    "act": {
+      "id": 4,
+      "scenario": "2024-01-16",
+      "policy": "ACT",
+      "seed": 2024,
+      "status": "FINISHED",
+      "shipments": 150,
+      "delivered": 150,
+      "ruined": 1,
+      "valueLostUsd": 184000,
+      "withExcursion": 41,
+      "minutesOut": 16096,
+      "deliveredLate": 17,
+      "fixesApplied": 28,
+      "alerts": 162
+    },
+    "files": {
+      "watch": "2024-01-16-watch.json",
+      "act": "2024-01-16-act.json"
+    }
+  },
+  {
+    "scenario": {
+      "id": "2024-07-19",
+      "name": "Heat wave and the global IT outage",
+      "summary": "A faulty CrowdStrike update took down airline systems worldwide on the morning of July 19, 2024. Thousands of flights were cancelled while Phoenix, Dallas, and Houston baked in the heat, and delays carried on for days.",
+      "flightsThatDay": 3024,
+      "cancelledShare": 0.1908,
+      "hourLateShare": 0.3962
+    },
+    "watch": {
+      "id": 1,
+      "scenario": "2024-07-19",
+      "policy": "WATCH",
+      "seed": 2024,
+      "status": "FINISHED",
+      "shipments": 150,
+      "delivered": 150,
+      "ruined": 2,
+      "valueLostUsd": 1684000,
+      "withExcursion": 28,
+      "minutesOut": 4813,
+      "deliveredLate": 34,
+      "fixesApplied": 0,
+      "alerts": 143
+    },
+    "act": {
+      "id": 2,
+      "scenario": "2024-07-19",
+      "policy": "ACT",
+      "seed": 2024,
+      "status": "FINISHED",
+      "shipments": 150,
+      "delivered": 150,
+      "ruined": 0,
+      "valueLostUsd": 0,
+      "withExcursion": 26,
+      "minutesOut": 4022,
+      "deliveredLate": 34,
+      "fixesApplied": 7,
+      "alerts": 116
+    },
+    "files": {
+      "watch": "2024-07-19-watch.json",
+      "act": "2024-07-19-act.json"
+    }
+  },
+  {
+    "scenario": {
+      "id": "2024-10-16",
+      "name": "An ordinary day",
+      "summary": "A mild Wednesday in October 2024 with no cancellations between these airports. It shows what ThermaRoute looks like when there is little to worry about.",
+      "flightsThatDay": 2841,
+      "cancelledShare": 0.0,
+      "hourLateShare": 0.026
+    },
+    "watch": {
+      "id": 5,
+      "scenario": "2024-10-16",
+      "policy": "WATCH",
+      "seed": 2024,
+      "status": "FINISHED",
+      "shipments": 150,
+      "delivered": 150,
+      "ruined": 1,
+      "valueLostUsd": 190000,
+      "withExcursion": 36,
+      "minutesOut": 7026,
+      "deliveredLate": 0,
+      "fixesApplied": 0,
+      "alerts": 64
+    },
+    "act": {
+      "id": 6,
+      "scenario": "2024-10-16",
+      "policy": "ACT",
+      "seed": 2024,
+      "status": "FINISHED",
+      "shipments": 150,
+      "delivered": 150,
+      "ruined": 0,
+      "valueLostUsd": 0,
+      "withExcursion": 36,
+      "minutesOut": 7052,
+      "deliveredLate": 0,
+      "fixesApplied": 1,
+      "alerts": 59
+    },
+    "files": {
+      "watch": "2024-10-16-watch.json",
+      "act": "2024-10-16-act.json"
+    }
+  }
+]
