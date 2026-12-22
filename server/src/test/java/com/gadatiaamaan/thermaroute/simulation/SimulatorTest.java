@@ -1,6 +1,7 @@
 package com.gadatiaamaan.thermaroute.simulation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.groups.Tuple.tuple;
 
 import com.gadatiaamaan.thermaroute.flights.Flight;
 import com.gadatiaamaan.thermaroute.flights.IndexedFlights;
@@ -226,5 +227,23 @@ class SimulatorTest {
         assertThat(b.kinds()).isEqualTo(a.kinds());
         assertThat(b.readings).isEqualTo(a.readings);
         assertThat(many.state.container).isEqualTo(once.state.container);
+    }
+
+    @Test
+    void theSameShipmentInAnotherRunHasTheSameTracker() {
+        // A replayed day, or the same day under the other policy, gives a run a new number, and its shipments new
+        // ids. Their trackers still measure, delay and repeat readings the same way.
+        Flight f = flight("1", "DFW", "ORD", "2024-07-19T16:00:00Z", 150, 30);
+        SimShipment first = shipment("LIVE", f);
+        SimShipment again = shipment("LIVE", f);
+        again.id = "R7-001";
+        again.runId = 7;
+        var a = new Recorded();
+        var b = new Recorded();
+        new Simulator(world(35, f)).advance(first, TENDERED.plus(Duration.ofHours(10)), a);
+        new Simulator(world(35, f)).advance(again, TENDERED.plus(Duration.ofHours(10)), b);
+        assertThat(b.readings).extracting(Reading::sequence, Reading::at, Reading::temperature, Reading::outside)
+                .isEqualTo(a.readings.stream().map(r -> tuple(r.sequence(), r.at(), r.temperature(),
+                        r.outside())).toList());
     }
 }

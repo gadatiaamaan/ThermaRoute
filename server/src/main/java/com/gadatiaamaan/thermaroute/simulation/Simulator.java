@@ -338,7 +338,9 @@ public final class Simulator {
     private void takeReading(SimShipment s, Instant t, boolean last, Output out) {
         TrueState state = s.state;
         state.sequence++;
-        var random = new SplittableRandom(s.id.hashCode() * 0x9E3779B97F4A7C15L + state.sequence);
+        // Drawn from the shipment's number, not its id, which names the run: so the same shipment on a replayed day,
+        // or under the other policy, has the same tracker, with the same errors and the same late messages.
+        var random = new SplittableRandom(s.number * 0x9E3779B97F4A7C15L + state.sequence);
         double measured = Math.round((state.container.temperature() + 0.15 * random.nextGaussian()) * 10) / 10.0;
         Segment segment = journey(s).at(t);
         double probe = Math.round((outside(s, segment, t) + 0.4 * random.nextGaussian()) * 10) / 10.0;
