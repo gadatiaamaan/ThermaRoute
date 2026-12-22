@@ -351,6 +351,11 @@ public final class Simulator {
             return;
         }
         if (s.buffersInFlight() && state.place == Place.IN_FLIGHT) {
+            // A reading still waiting to be sent goes with the ones kept in flight, in order.
+            if (state.delayed != null) {
+                state.buffer.add(state.delayed);
+                state.delayed = null;
+            }
             state.buffer.add(reading);
             return;
         }

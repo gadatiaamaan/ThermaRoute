@@ -144,6 +144,29 @@ class SimulatorTest {
     }
 
     @Test
+    void aReadingSentLateIsNeverMoreThanOnePlaceOutOfOrder() {
+        // One reading in a hundred is sent late. Across many trips, some of those are taken just before take-off by
+        // trackers that keep their readings in flight; they must still arrive next to their neighbours.
+        int late = 0;
+        for (int n = 1; n <= 3000; n++) {
+            Flight f = flight("1", "DFW", "ORD", "2024-07-19T16:00:00Z", 150, 0);
+            SimShipment s = shipment(n % 2 == 0 ? "LIVE" : "BUFFERS_IN_FLIGHT", f);
+            s.id = "R1-%04d".formatted(n);
+            var out = new Recorded();
+            new Simulator(world(20, f)).advance(s, TENDERED.plus(Duration.ofHours(12)), out);
+            long highest = 0;
+            for (Reading r : out.readings) {
+                assertThat(r.sequence()).as(s.id).isGreaterThanOrEqualTo(highest - 1);
+                if (r.sequence() < highest) {
+                    late++;
+                }
+                highest = Math.max(highest, r.sequence());
+            }
+        }
+        assertThat(late).isPositive();
+    }
+
+    @Test
     void theAirlineRebooksACancelledFlight() {
         Flight cancelled = flight("1", "DFW", "ORD", "2024-07-19T16:00:00Z", 150, null);
         Flight later = flight("2", "DFW", "ORD", "2024-07-19T19:00:00Z", 150, 20);
