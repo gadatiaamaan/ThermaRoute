@@ -12,14 +12,19 @@ import { formatMoney, formatTime } from '../format'
 const SPEEDS = [10, 30, 90]
 
 export function Operations({ isLive, index, airports }: { isLive: boolean; index: DemoEntry[]; airports: Airport[] }) {
-  const [scenario, setScenario] = useState(index[0]?.scenario.id ?? '')
-  const [policy, setPolicy] = useState<'watch' | 'act'>('act')
+  // A link can open a day, a policy, a moment and a shipment: ?day=2024-07-19&policy=watch&at=600&shipment=R1-053
+  const [link] = useState(() => new URLSearchParams(window.location.search))
+  const [chosenDay, setScenario] = useState<string | null>(() => link.get('day'))
+  // The list of days arrives after the page first draws, so the day is worked out from it each time.
+  const scenario = (index.find((e) => e.scenario.id === chosenDay) ?? index[0])?.scenario.id ?? ''
+  const [policy, setPolicy] = useState<'watch' | 'act'>(() => (link.get('policy') === 'watch' ? 'watch' : 'act'))
+  const [startAt, setStartAt] = useState<number | null>(() => (link.has('at') ? Math.max(0, Number(link.get('at')) || 0) : null))
   const [recording, setRecording] = useState<Recording | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [minute, setMinute] = useState(0)
   const [playing, setPlaying] = useState(true)
   const [speed, setSpeed] = useState(SPEEDS[1])
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(() => link.get('shipment'))
 
   // A recording from the site, or the server's current run, fetched again every few seconds.
   useEffect(() => {
@@ -31,10 +36,18 @@ export function Operations({ isLive, index, airports }: { isLive: boolean; index
     demo.recording(entry.files[policy]).then((r) => {
       if (cancelled) return
       setRecording(r)
-      setMinute(0)
-      setPlaying(true)
+      if (startAt != null) {
+        setMinute(Math.min(startAt, lastMinute(r)))
+        setPlaying(false)
+        setStartAt(null)
+      } else {
+        setMinute(0)
+        setPlaying(true)
+      }
     }, (e: Error) => setError(e.message))
     return () => { cancelled = true }
+    // startAt applies to the first recording loaded only, so it is left out on purpose.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLive, index, scenario, policy])
 
   const refresh = useCallback(async () => {

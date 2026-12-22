@@ -23,6 +23,13 @@ export function ShipmentPanel({ replay, shipment, minute, isLive, onClose }: Pro
   const finish = Math.max(replay.minuteOf(shipment.deliveredAt ?? shipment.dueAt) + 30, Math.min(minute, start + 60))
   const domain: [number, number] = [start, Math.max(finish, start + 120)]
   const events = replay.eventsOf(shipment.id).filter((e) => e[1] <= minute)
+  const origin = Date.parse(replay.recording.run.simStart)
+  // When and why it was ruined, once it has been.
+  const ruin = events.find((e) => e[2] === 'HARD_LIMIT_CROSSED' || e[2] === 'STABILITY_USED_UP')
+  const ruinReason = ruin && (ruin[2] === 'HARD_LIMIT_CROSSED'
+    ? `Reached ${Number(ruin[3].temperature).toFixed(1)} °C, past its ${ruin[3].limit} °C limit, at ${formatClock(timeOf(ruin[1]))}`
+    : `Used all its allowed time out of range at ${formatClock(timeOf(ruin[1]))}`)
+  const markers = ruin ? [{ minute: ruin[1], label: 'Ruined' }] : []
 
   useEffect(() => {
     const close = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -44,7 +51,7 @@ export function ShipmentPanel({ replay, shipment, minute, isLive, onClose }: Pro
         </div>
 
         <div className="card facts">
-          <div><span>Status</span><Status level={state.level} chance={state.chance} /></div>
+          <div><span>Status</span><Status level={state.level} chance={state.chance} />{ruinReason && <div className="muted small">{ruinReason}</div>}</div>
           <div><span>Where</span>{state.flight ? `On ${state.flight.label}, ${state.flight.from} → ${state.flight.to}` : `${formatPlace(state.place)}${state.airport ? `, ${state.airport}` : ''}`}</div>
           <div><span>Inside now</span>{formatTemperature(state.temperature)} <span className="muted">range {shipment.range}</span></div>
           <div><span>Time out of range</span>{formatMinutes(state.minutesOut)} <span className="muted">of {formatMinutes(shipment.budgetMinutes)}</span></div>
@@ -60,6 +67,8 @@ export function ShipmentPanel({ replay, shipment, minute, isLive, onClose }: Pro
             ariaLabel={`Temperatures of ${shipment.id}`}
             domain={domain}
             now={minute}
+            origin={origin}
+            markers={markers}
             minuteLabel={(m) => formatTime(timeOf(m))}
             axisLabel={(m) => formatClock(timeOf(m))}
             yTick={(v) => `${v}°`}
@@ -78,13 +87,15 @@ export function ShipmentPanel({ replay, shipment, minute, isLive, onClose }: Pro
               ariaLabel={`Forecast chance of ruin for ${shipment.id}`}
               domain={domain}
               now={minute}
+              origin={origin}
+              markers={markers}
               height={150}
               yDomain={[0, 1]}
               minuteLabel={(m) => formatTime(timeOf(m))}
               axisLabel={(m) => formatClock(timeOf(m))}
               yTick={(v) => `${Math.round(v * 100)}%`}
               references={[{ value: 0.5, label: 'Critical 50%' }, { value: 0.2, label: 'At risk 20%' }]}
-              series={[{ name: 'Chance of ruin', color: 'var(--series-1)', step: true, points: shipment.risk.map((p) => [p[0], p[1]]), format: formatPercent }]}
+              series={[{ name: 'Chance of ruin', color: 'var(--series-1)', step: true, until: ruin?.[1], points: shipment.risk.map((p) => [p[0], p[1]]), format: formatPercent }]}
             />
           </div>
         )}

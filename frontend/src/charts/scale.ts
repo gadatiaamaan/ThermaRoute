@@ -23,3 +23,17 @@ export function nice([lo, hi]: [number, number], count = 5): [number, number] {
   const step = t[1] - t[0]
   return [Math.floor(lo / step) * step, Math.ceil(hi / step) * step]
 }
+
+/**
+ * Ticks on round clock times (every 30 minutes up to every day, in UTC), about `count` of them, for a domain in
+ * minutes counted from `origin`, a time in milliseconds.
+ */
+export function clockTicks([lo, hi]: [number, number], count: number, origin: number): number[] {
+  const steps = [30, 60, 120, 180, 240, 360, 480, 720, 1440]
+  const step = steps.find((s) => (hi - lo) / s <= count) ?? 1440
+  const originMinute = Math.floor(origin / 60000)
+  const first = Math.ceil((originMinute + lo) / step) * step - originMinute
+  const out: number[] = []
+  for (let m = first; m <= hi; m += step) out.push(m)
+  return out
+}
