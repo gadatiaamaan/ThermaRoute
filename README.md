@@ -23,11 +23,13 @@ keeps a tamper-evident record of everything, and writes the deviation report.
 
 | | |
 |---|---|
+| **The short version** | [Overview](docs/OVERVIEW.md): what it does and how it's built, in two minutes |
 | **How it's designed** | [Architecture](docs/ARCHITECTURE.md): two sides that never share state, the flow of a reading, the audit trail, failover |
 | **How it decides** | [Models](docs/MODELS.md): delay forecasts tested on 196,578 held-out flights, the heat model, the risk forecast |
 | **What it achieves** | [Results](docs/RESULTS.md): three days with and without it acting, crash tests, a load test |
 | **Where the numbers come from** | [Data](data/README.md): public 2024 flight and weather records, and how to rebuild everything |
-| **Use it** | [API](docs/API.md) |
+| **Use it** | [Setup](docs/SETUP.md) and [API](docs/API.md) |
+| **Why it's built this way** | [Plan](docs/PLAN.md): the problem, the promises, and what was left out |
 
 ## Highlights
 
@@ -88,8 +90,9 @@ curl -X POST localhost:8080/api/runs -H 'Content-Type: application/json' \
   -d '{"scenario": "2024-07-19", "policy": "WATCH", "speed": 300}'
 ```
 
-At speed 300 (five simulated minutes a second), a day and its overnight deliveries play in about ten minutes. Click any shipment to see its temperatures, forecasts and audit
-trail, ask what could be done, acknowledge alerts, and write its deviation report. `"scenario": "live"` runs on
+At speed 300 (five simulated minutes a second), a day and its overnight deliveries play in about ten minutes.
+Click any shipment to see its temperatures, forecasts and audit trail, ask what could be done, acknowledge alerts,
+and write its deviation report. `"scenario": "live"` runs on
 today's date, with live weather from aviationweather.gov and airport status from the FAA.
 
 To have Gemini write reports, set `GEMINI_API_KEY` (free from Google AI Studio) before `docker compose up`. Add
